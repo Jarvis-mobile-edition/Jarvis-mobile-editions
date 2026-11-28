@@ -1,32 +1,32 @@
 // ===== 1. API KEY, LANGUAGE & MODEL CONFIG =====
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const USER_NAME = 'Boss';
-const LANGUAGE_KEY = 'jarvis_selected_language_v1';
+const LANGUAGE_KEY = 'jarvis_selected_language_v2';
 
 const LANGUAGES = {
   'en-IN': {
     label: 'English',
-    promptRule: `Reply clearly and naturally in English, always addressing the user as ${USER_NAME}. Keep replies concise, polite, and easy to speak aloud.`
+    promptRule: `IMPORTANT: You must reply strictly and exclusively in English. Never use Kannada, Telugu, or Hindi script. Address the user as ${USER_NAME}. Keep replies clear, warm, concise, and easy to speak aloud.`
   },
   'kn-IN': {
     label: 'Kannada',
-    promptRule: `Reply primarily in Kannada (ಕನ್ನಡ script) or a natural Kannada-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+    promptRule: `Reply clearly in natural spoken Kannada (ಕನ್ನಡ script), addressing the user as ${USER_NAME}. Use simple, everyday Kannada words so text-to-speech pronounces them cleanly.`
   },
   'hi-IN': {
     label: 'Hindi',
-    promptRule: `Reply primarily in Hindi (हिन्दी script) or a natural Hindi-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+    promptRule: `Reply clearly in natural Hindi (हिन्दी script), addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
   },
   'te-IN': {
     label: 'Telugu',
-    promptRule: `Reply primarily in Telugu (తెలుగు script) or a natural Telugu-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+    promptRule: `Reply clearly in natural Telugu (తెలుగు script), addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
   },
   'ta-IN': {
     label: 'Tamil',
-    promptRule: `Reply primarily in Tamil (தமிழ் script) or a natural Tamil-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+    promptRule: `Reply clearly in natural Tamil (தமிழ் script), addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
   },
   'ml-IN': {
     label: 'Malayalam',
-    promptRule: `Reply primarily in Malayalam (മലയാളം script) or a natural Malayalam-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+    promptRule: `Reply clearly in natural Malayalam (മലയാളം script), addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
   }
 };
 
@@ -35,7 +35,7 @@ if (!LANGUAGES[SELECTED_LANG]) SELECTED_LANG = 'en-IN';
 
 function getSystemInstruction() {
   const langRule = (LANGUAGES[SELECTED_LANG] || LANGUAGES['en-IN']).promptRule;
-  return `You are J.A.R.V.I.S, a warm, intelligent, and helpful personal AI assistant for ${USER_NAME}. ${langRule} If you do not know something, say so plainly.`;
+  return `You are J.A.R.V.I.S, a smart, helpful personal AI assistant for ${USER_NAME}. ${langRule} If you do not know something, say so plainly.`;
 }
 
 let API_KEY = (localStorage.getItem('jarvis_key') || '').trim();
@@ -113,20 +113,29 @@ async function callGeminiModel(model, contents, systemInstruction = getSystemIns
 }
 
 async function requestGeminiReply(userText, imagePart = null, onStatus = null) {
-  const historySlice = MEMORY.slice(-16).map(m => ({
+  // Filter out prior non-English model replies when in English mode so Gemini never drifts back into Kannada
+  const filteredHistory = MEMORY.slice(-16).filter(m => {
+    if (SELECTED_LANG === 'en-IN' && m.role === 'model' && /[\u0C00-\u0D7F\u0900-\u097F]/.test(m.text)) {
+      return false;
+    }
+    return true;
+  });
+
+  const historySlice = filteredHistory.map(m => ({
     role: m.role === 'model' ? 'model' : 'user',
     parts: [{ text: m.text }]
   }));
 
   const currentParts = [];
   if (userText && userText.trim()) {
-    currentParts.push({ text: userText.trim() });
+    const suffix = SELECTED_LANG === 'en-IN' ? ' (Reply strictly in English)' : '';
+    currentParts.push({ text: userText.trim() + suffix });
   }
   if (imagePart) {
     currentParts.push(imagePart);
   }
   if (!currentParts.length) {
-    currentParts.push({ text: 'Analyze this image and explain clearly.' });
+    currentParts.push({ text: 'Analyze this image and explain clearly in English.' });
   }
 
   const contents = [...historySlice, { role: 'user', parts: currentParts }];
@@ -204,8 +213,8 @@ if (languageSelect) languageSelect.value = SELECTED_LANG;
   if (container && window.Orbs) {
     try {
       new window.Orbs(container, {
-        color: '#00ffff',
-        secondaryColor: '#79c9ff',
+        color: '#ff2e4c',
+        secondaryColor: '#ff6b81',
         speed: 1.2
       });
     } catch (e) {}
@@ -466,7 +475,7 @@ MEMORY.forEach(m =>
   add((m.role === 'user' ? 'YOU: ' : 'J.A.R.V.I.S: ') + m.text, m.role === 'user' ? 'user' : 'ai')
 );
 
-// ===== 3. SPEAKER VOICEPRINT LOCK (NON-BLOCKING FOR ANDROID CHROME) =====
+// ===== 3. SPEAKER VOICEPRINT LOCK =====
 const VOICEPRINT_KEY = 'jarvis_boss_voiceprint_v2';
 let BOSS_VOICEPRINT = null;
 try {
@@ -483,11 +492,11 @@ function updateVoiceLockUI() {
   if (BOSS_VOICEPRINT) {
     const pitchLabel = BOSS_VOICEPRINT.pitchHz ? ` · ${Math.round(BOSS_VOICEPRINT.pitchHz)} Hz` : '';
     voiceLockStatus.textContent = `Locked to ${USER_NAME}'s Voice${pitchLabel}`;
-    voiceLockStatus.style.color = '#70d9b0';
+    voiceLockStatus.style.color = '#ff4d6d';
     if (resetVoiceLockBtn) resetVoiceLockBtn.hidden = false;
   } else {
     voiceLockStatus.textContent = 'Unlocked (Responds to any voice)';
-    voiceLockStatus.style.color = '#00ffff';
+    voiceLockStatus.style.color = '#ff2e4c';
     if (resetVoiceLockBtn) resetVoiceLockBtn.hidden = true;
   }
 }
@@ -548,7 +557,7 @@ async function enrollBossVoice() {
   }
   if (voiceLockStatus) {
     voiceLockStatus.textContent = 'Listening for your voice... Speak now!';
-    voiceLockStatus.style.color = '#00ffff';
+    voiceLockStatus.style.color = '#ff2e4c';
   }
 
   let measuredPitchHz = null;
@@ -660,32 +669,32 @@ function resetBossVoiceLock() {
   if (enrollVoiceBtn) enrollVoiceBtn.textContent = '🎙️ Record My Voice (3s)';
 }
 
-// ===== 4. 20 DISTINCT VOICES ENGINE =====
+// ===== 4. 20 DISTINCT VOICES ENGINE + PROPER KANNADA/INDIC TTS =====
 const VOICE_KEY = 'jarvis_selected_voice_v2';
 let AVAILABLE_VOICES = [];
 let isSpeaking = false;
 
 const VOICE_PRESETS = [
-  { id: 'v01', label: '01. Sweet Girl (Default)',     voiceIdx: 0,  pitch: 1.32, rate: 0.98 },
-  { id: 'v02', label: '02. Cute High Girl',           voiceIdx: 1,  pitch: 1.55, rate: 1.05 },
-  { id: 'v03', label: '03. Soft Gentle Girl',         voiceIdx: 2,  pitch: 1.18, rate: 0.90 },
-  { id: 'v04', label: '04. Indian Girl (Priya)',      voiceIdx: 3,  pitch: 1.28, rate: 0.98 },
-  { id: 'v05', label: '05. British Lady (Emma)',      voiceIdx: 4,  pitch: 1.20, rate: 0.96 },
-  { id: 'v06', label: '06. American Girl (Aria)',     voiceIdx: 5,  pitch: 1.25, rate: 1.02 },
-  { id: 'v07', label: '07. Cheerful Anime Girl',      voiceIdx: 6,  pitch: 1.65, rate: 1.12 },
-  { id: 'v08', label: '08. Calm Meditation Lady',     voiceIdx: 7,  pitch: 1.05, rate: 0.82 },
-  { id: 'v09', label: '09. Fast Smart Assistant',     voiceIdx: 8,  pitch: 1.22, rate: 1.26 },
+  { id: 'v01', label: '01. Sweet Girl (Default)',     voiceIdx: 0,  pitch: 1.25, rate: 0.98 },
+  { id: 'v02', label: '02. Cute High Girl',           voiceIdx: 1,  pitch: 1.48, rate: 1.04 },
+  { id: 'v03', label: '03. Soft Gentle Girl',         voiceIdx: 2,  pitch: 1.15, rate: 0.92 },
+  { id: 'v04', label: '04. Indian Girl (Priya)',      voiceIdx: 3,  pitch: 1.24, rate: 0.98 },
+  { id: 'v05', label: '05. British Lady (Emma)',      voiceIdx: 4,  pitch: 1.18, rate: 0.96 },
+  { id: 'v06', label: '06. American Girl (Aria)',     voiceIdx: 5,  pitch: 1.22, rate: 1.02 },
+  { id: 'v07', label: '07. Cheerful Anime Girl',      voiceIdx: 6,  pitch: 1.60, rate: 1.10 },
+  { id: 'v08', label: '08. Calm Meditation Lady',     voiceIdx: 7,  pitch: 1.05, rate: 0.84 },
+  { id: 'v09', label: '09. Fast Smart Assistant',     voiceIdx: 8,  pitch: 1.20, rate: 1.24 },
   { id: 'v10', label: '10. Royal Queen Voice',        voiceIdx: 9,  pitch: 0.92, rate: 0.90 },
   { id: 'v11', label: '11. Classic Male J.A.R.V.I.S', voiceIdx: 10, pitch: 0.85, rate: 0.98 },
-  { id: 'v12', label: '12. Deep Bass Commander',      voiceIdx: 11, pitch: 0.62, rate: 0.92 },
+  { id: 'v12', label: '12. Deep Bass Commander',      voiceIdx: 11, pitch: 0.65, rate: 0.92 },
   { id: 'v13', label: '13. Friendly Young Guy',       voiceIdx: 12, pitch: 1.02, rate: 1.04 },
-  { id: 'v14', label: '14. Deep Indian Male',         voiceIdx: 13, pitch: 0.72, rate: 0.95 },
-  { id: 'v15', label: '15. Heavy Robot Titan',        voiceIdx: 14, pitch: 0.55, rate: 0.86 },
-  { id: 'v16', label: '16. Energetic Radio Host',     voiceIdx: 15, pitch: 1.15, rate: 1.18 },
-  { id: 'v17', label: '17. Storyteller Narrator',     voiceIdx: 16, pitch: 0.95, rate: 0.84 },
-  { id: 'v18', label: '18. Crystal Whisper',          voiceIdx: 17, pitch: 1.42, rate: 0.92 },
-  { id: 'v19', label: '19. News Anchor Pro',          voiceIdx: 18, pitch: 0.98, rate: 1.08 },
-  { id: 'v20', label: '20. Playful High AI',          voiceIdx: 19, pitch: 1.75, rate: 1.15 }
+  { id: 'v14', label: '14. Deep Indian Male',         voiceIdx: 13, pitch: 0.74, rate: 0.95 },
+  { id: 'v15', label: '15. Heavy Robot Titan',        voiceIdx: 14, pitch: 0.58, rate: 0.86 },
+  { id: 'v16', label: '16. Energetic Radio Host',     voiceIdx: 15, pitch: 1.14, rate: 1.16 },
+  { id: 'v17', label: '17. Storyteller Narrator',     voiceIdx: 16, pitch: 0.95, rate: 0.85 },
+  { id: 'v18', label: '18. Crystal Whisper',          voiceIdx: 17, pitch: 1.38, rate: 0.92 },
+  { id: 'v19', label: '19. News Anchor Pro',          voiceIdx: 18, pitch: 0.98, rate: 1.06 },
+  { id: 'v20', label: '20. Playful High AI',          voiceIdx: 19, pitch: 1.70, rate: 1.14 }
 ];
 
 let SELECTED_VOICE_ID = localStorage.getItem(VOICE_KEY) || 'v01';
@@ -745,20 +754,13 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-function resolveSystemVoiceForPreset(preset) {
-  if (!AVAILABLE_VOICES.length) loadVoices();
-  const pool = buildDistinctVoicePool();
-  if (!pool.length) return null;
-
-  // If user selected a regional language (e.g., Kannada/Hindi), prioritize that language's voice if available
-  if (SELECTED_LANG !== 'en-IN') {
-    const langPrefix = SELECTED_LANG.split('-')[0].toLowerCase();
-    const langVoices = pool.filter(v => v.lang.toLowerCase().startsWith(langPrefix));
-    if (langVoices.length) {
-      return langVoices[preset.voiceIdx % langVoices.length];
-    }
-  }
-  return pool[preset.voiceIdx % pool.length];
+function detectScriptLang(text) {
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN'; // Kannada
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN'; // Hindi
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN'; // Telugu
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN'; // Tamil
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN'; // Malayalam
+  return null;
 }
 
 function speakSweetly(rawText, onEndCallback = null) {
@@ -767,9 +769,11 @@ function speakSweetly(rawText, onEndCallback = null) {
     return;
   }
 
+  // Strip emojis and markdown symbols so TTS speaks smoothly without awkward pauses
   const cleanText = String(rawText || '')
     .replace(/^J\.A\.R\.V\.I\.S:\s*/i, '')
     .replace(/[*#_`~]/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .trim();
 
   if (!cleanText) {
@@ -778,20 +782,36 @@ function speakSweetly(rawText, onEndCallback = null) {
   }
 
   window.speechSynthesis.cancel();
+  if (!AVAILABLE_VOICES.length) loadVoices();
 
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID) || VOICE_PRESETS[0];
   const utterance = new SpeechSynthesisUtterance(cleanText);
-  const chosenVoice = resolveSystemVoiceForPreset(preset);
+  const scriptLang = detectScriptLang(cleanText);
 
-  if (chosenVoice) {
-    utterance.voice = chosenVoice;
-    utterance.lang = chosenVoice.lang || SELECTED_LANG;
+  // If text has Kannada/Indian script, ONLY attach a matching native voice (never an English voice!)
+  if (scriptLang) {
+    const prefix = scriptLang.split('-')[0].toLowerCase();
+    const nativeVoices = AVAILABLE_VOICES.filter(v => v.lang.toLowerCase().startsWith(prefix));
+    if (nativeVoices.length) {
+      utterance.voice = nativeVoices[preset.voiceIdx % nativeVoices.length];
+    }
+    utterance.lang = scriptLang;
+    // Keep pitch/rate natural (0.92 - 1.18) so Android Kannada TTS speaks clearly without distortion
+    utterance.pitch = Math.min(1.18, Math.max(0.88, preset.pitch * 0.92));
+    utterance.rate = Math.min(1.08, Math.max(0.88, preset.rate));
   } else {
-    utterance.lang = SELECTED_LANG;
+    const pool = buildDistinctVoicePool();
+    const chosenVoice = pool.length ? pool[preset.voiceIdx % pool.length] : null;
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+      utterance.lang = chosenVoice.lang || 'en-IN';
+    } else {
+      utterance.lang = 'en-IN';
+    }
+    utterance.pitch = preset.pitch;
+    utterance.rate = preset.rate;
   }
 
-  utterance.pitch = preset.pitch;
-  utterance.rate = preset.rate;
   utterance.volume = 1.0;
 
   isSpeaking = true;
@@ -807,7 +827,7 @@ function speakSweetly(rawText, onEndCallback = null) {
   window.speechSynthesis.speak(utterance);
 }
 
-// ===== 5. TOOLS (ENGLISH & MULTILINGUAL COMMANDS) =====
+// ===== 5. TOOLS (ENGLISH COMMANDS) =====
 async function fetchToolJson(url, options = {}, timeoutMs = 10000) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -1031,7 +1051,7 @@ function updateWakeUI(active, labelText = null) {
   if (wakeStatus) {
     const defaultLabel = BOSS_VOICEPRINT ? 'BOSS LOCK: ON' : 'WAKE: ON';
     wakeStatus.textContent = labelText || (active ? defaultLabel : 'WAKE: OFF');
-    wakeStatus.style.color = active ? '#00ffff' : '#888';
+    wakeStatus.style.color = active ? '#ff2e4c' : '#888';
   }
 }
 
