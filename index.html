@@ -6,50 +6,89 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f090b">
-  <meta name="description" content="J.A.R.V.I.S personal AI assistant for Boss">
-  <title>J.A.R.V.I.S — Personal AI</title>
+  <meta name="theme-color" content="#0d0608">
+  <meta name="description" content="JARVIS personal AI assistant for Boss">
+  <title>JARVIS — Personal AI</title>
 
-  <link rel="stylesheet" href="style.css?v=jarvis-boss-red-en-v1">
+  <link rel="stylesheet" href="style.css?v=jarvis-boss-highlighted-red-v1">
 
   <!-- Orbs Library -->
   <script src="https://cdn.jsdelivr.net/npm/orbs@latest/dist/orbs.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/orbs@latest/dist/orbs.css">
 
   <style>
+    .jarvis-orb-stage {
+      position: relative;
+      width: 176px;
+      height: 176px;
+      margin: 0 auto 22px auto;
+      display: grid;
+      place-items: center;
+    }
+
+    .jarvis-orb-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 30, 66, 0.35);
+      border-top-color: #ff1e42;
+      border-right-color: #ff5c77;
+      box-shadow: 0 0 24px rgba(255, 30, 66, 0.35), inset 0 0 18px rgba(255, 30, 66, 0.2);
+      animation: jarvisRingSpin 7s linear infinite;
+      pointer-events: none;
+    }
+
+    .jarvis-orb-ring-inner {
+      position: absolute;
+      inset: 11px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 92, 119, 0.55);
+      animation: jarvisRingSpinReverse 11s linear infinite;
+      pointer-events: none;
+    }
+
     #jarvis-core-container {
-      width: 150px;
-      height: 150px;
-      margin: 0 auto 20px auto;
+      width: 142px;
+      height: 142px;
       position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
+      border-radius: 50%;
+      animation: jarvisCoreBreathe 2.8s ease-in-out infinite alternate;
     }
 
     #jarvis-core-container canvas {
       border-radius: 50%;
-      box-shadow: 0 0 32px rgba(255, 46, 76, 0.48);
-      filter: drop-shadow(0 0 12px rgba(255, 46, 76, 0.65));
+      box-shadow: 0 0 36px rgba(255, 30, 66, 0.65), 0 0 70px rgba(255, 30, 66, 0.28);
+      filter: drop-shadow(0 0 14px rgba(255, 30, 66, 0.8));
       transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
 
     body.wake-active #jarvis-core-container canvas {
-      box-shadow: 0 0 46px rgba(255, 46, 76, 0.85);
-      transform: scale(1.05);
+      box-shadow: 0 0 52px rgba(255, 30, 66, 0.95), 0 0 90px rgba(255, 65, 95, 0.45);
+      transform: scale(1.06);
+    }
+
+    body.wake-active .jarvis-orb-ring {
+      animation-duration: 3s;
+      border-top-color: #ff6b81;
+      box-shadow: 0 0 34px rgba(255, 30, 66, 0.65);
     }
 
     .wake-button.active {
-      color: #ff3b5c;
-      background: rgba(255, 46, 76, 0.16);
-      border-color: rgba(255, 46, 76, 0.5);
-      box-shadow: 0 0 14px rgba(255, 46, 76, 0.28);
+      color: #ff2e4c;
+      background: rgba(255, 30, 66, 0.2);
+      border-color: rgba(255, 30, 66, 0.65);
+      box-shadow: 0 0 18px rgba(255, 30, 66, 0.45);
+      animation: redBadgePulse 2s ease-in-out infinite;
     }
 
     .voice-button.listening {
-      color: #ff3b5c;
-      background: rgba(255, 46, 76, 0.18);
-      box-shadow: 0 0 14px rgba(255, 46, 76, 0.32);
+      color: #ff2e4c;
+      background: rgba(255, 30, 66, 0.24);
+      box-shadow: 0 0 18px rgba(255, 30, 66, 0.5);
+      animation: redBadgePulse 1.1s ease-in-out infinite;
     }
 
     .voice-lock-box {
@@ -75,12 +114,27 @@
 
     .voice-lock-reset {
       padding: 10px 12px;
-      border: 1px solid rgba(255, 140, 154, 0.28);
+      border: 1px solid rgba(255, 140, 154, 0.35);
       border-radius: 11px;
-      background: rgba(255, 140, 154, 0.08);
+      background: rgba(255, 30, 66, 0.12);
       color: var(--danger);
       font-size: 12px;
       font-weight: 600;
+    }
+
+    @keyframes jarvisRingSpin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes jarvisRingSpinReverse {
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes jarvisCoreBreathe {
+      0% { transform: scale(0.97); }
+      100% { transform: scale(1.04); }
+    }
+    @keyframes redBadgePulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(255, 30, 66, 0.28); }
+      50% { box-shadow: 0 0 22px rgba(255, 30, 66, 0.72); }
     }
   </style>
 </head>
@@ -88,11 +142,11 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
       <div class="sidebar-top">
-        <a class="brand" href="./" aria-label="J.A.R.V.I.S home">
+        <a class="brand" href="./" aria-label="JARVIS home">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><path d="M18 7v22M7 18h22M10.2 10.2l15.6 15.6M25.8 10.2 10.2 25.8"/><circle cx="18" cy="18" r="4"/></svg>
           </span>
-          <span class="brand-copy"><strong>J.A.R.V.I.S</strong><small>PERSONAL AI</small></span>
+          <span class="brand-copy"><strong>JARVIS</strong><small>PERSONAL AI</small></span>
         </a>
         <button class="icon-button sidebar-collapse" id="sidebar-toggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -127,7 +181,7 @@
         <button class="icon-button menu-button" id="menu-btn" type="button" aria-label="Open navigation" title="Open navigation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <div class="topbar-title"><span>J.A.R.V.I.S</span><span class="topbar-divider">/</span><span class="topbar-subtitle">Personal assistant</span></div>
+        <div class="topbar-title"><span>JARVIS</span><span class="topbar-divider">/</span><span class="topbar-subtitle">Personal assistant</span></div>
         <div class="topbar-actions">
           <span class="ready-badge"><span class="ready-dot"></span> READY</span>
 
@@ -139,7 +193,7 @@
             </svg>
           </button>
 
-          <span id="wake-status" style="font-size: 0.7rem; color: #ff3b5c; margin-right: 2px;">WAKE: ON</span>
+          <span id="wake-status" style="font-size: 0.7rem; color: #ff2e4c; font-weight: 700; margin-right: 2px;">WAKE: ON</span>
 
           <button class="icon-button clear-button" id="topbar-settings-btn" type="button" aria-label="Open Settings" title="Settings, Language &amp; Voices">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
@@ -153,7 +207,11 @@
 
       <section class="conversation-stage" id="conversation-stage" aria-label="Conversation" tabindex="0">
         <div class="welcome" id="welcome">
-          <div id="jarvis-core-container" aria-hidden="true"></div>
+          <div class="jarvis-orb-stage" aria-hidden="true">
+            <div class="jarvis-orb-ring"></div>
+            <div class="jarvis-orb-ring-inner"></div>
+            <div id="jarvis-core-container"></div>
+          </div>
 
           <div class="welcome-copy">
             <p class="eyebrow"><span></span> WELCOME BACK, BOSS</p>
@@ -181,13 +239,13 @@
       <footer class="composer-dock">
         <div class="thinking-status" id="thinking-status" aria-live="polite" hidden>
           <span class="thinking-orb" aria-hidden="true"><i class="thinking-ring"></i><i class="thinking-core"></i></span>
-          <span id="thinking-label">J.A.R.V.I.S is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="thinking-label">JARVIS is thinking</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
         <div class="composer-shell">
           <button class="composer-tool" id="cam-btn" type="button" aria-label="Analyze image" title="Attach an image">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.4-2h7.2l1.4 2h3v10H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>
           </button>
-          <textarea id="msg" rows="1" placeholder="Message J.A.R.V.I.S, Boss..." aria-label="Message J.A.R.V.I.S"></textarea>
+          <textarea id="msg" rows="1" placeholder="Message JARVIS, Boss..." aria-label="Message JARVIS"></textarea>
           <input id="img-input" type="file" accept="image/*" hidden>
           <div class="composer-actions">
             <button class="composer-tool voice-button" id="mic-btn" type="button" aria-label="Activate voice input" title="Voice input">
@@ -198,7 +256,7 @@
             </button>
           </div>
         </div>
-        <p class="composer-note">ENTER TO SEND <span>·</span> SHIFT + ENTER FOR A NEW LINE <span class="note-separator">·</span> J.A.R.V.I.S for Boss</p>
+        <p class="composer-note">ENTER TO SEND <span>·</span> SHIFT + ENTER FOR A NEW LINE <span class="note-separator">·</span> JARVIS for Boss</p>
       </footer>
     </main>
 
@@ -208,7 +266,7 @@
 
       <div class="settings-group">
         <label for="language-select">Language</label>
-        <p>Select the language J.A.R.V.I.S uses for replies and voice recognition.</p>
+        <p>Select the language JARVIS uses for replies and voice recognition.</p>
         <select id="language-select">
           <option value="en-IN">English (Default)</option>
           <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
@@ -221,7 +279,7 @@
 
       <div class="settings-group">
         <label>Boss Voiceprint Lock (Only Your Voice)</label>
-        <p>Train J.A.R.V.I.S to wake up only when it hears your voice and ignore others.</p>
+        <p>Train JARVIS to wake up only when it hears your voice and ignore others.</p>
         <div class="voice-lock-box">
           <div class="voice-lock-status" id="voice-lock-status">Unlocked (Responds to any voice)</div>
           <div class="voice-lock-actions">
@@ -233,7 +291,7 @@
 
       <div class="settings-group">
         <label for="voice-select">Assistant Voice (20 Voices)</label>
-        <p>Choose from 20 voice styles for J.A.R.V.I.S.</p>
+        <p>Choose from 20 voice styles for JARVIS.</p>
         <select id="voice-select"></select>
         <button class="voice-test-button" id="test-voice-btn" type="button">▶ Test Selected Voice</button>
       </div>
@@ -242,18 +300,18 @@
         <label for="theme-select">Appearance</label>
         <p>Set the tone of your workspace.</p>
         <select id="theme-select">
-          <option value="dark">Crimson · red (Default)</option>
-          <option value="light">Silver · light</option>
+          <option value="dark">Highlighted Red (Default)</option>
+          <option value="light">Rose Light</option>
         </select>
       </div>
 
       <div class="settings-bottom">
         <button class="danger-button" id="clear-memory-setting" type="button">Clear current conversation</button>
-        <p>J.A.R.V.I.S · Personal AI for Boss</p>
+        <p>JARVIS · Personal AI for Boss</p>
       </div>
     </aside>
   </div>
 
-  <script src="script.js?v=jarvis-boss-red-en-v1"></script>
+  <script src="script.js?v=jarvis-boss-highlighted-red-v1"></script>
 </body>
 </html>
