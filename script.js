@@ -1,9 +1,42 @@
-// ===== 1. API KEY & MODEL CONFIG =====
+// ===== 1. API KEY, LANGUAGE & MODEL CONFIG =====
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const USER_NAME = 'Boss';
-const GEMINI_SYSTEM_INSTRUCTION =
-  `You are J.A.R.V.I.S, a warm, sweet, and helpful personal AI assistant for ${USER_NAME}. ` +
-  `Always address the user as ${USER_NAME} naturally. Reply primarily in Kannada (ಕನ್ನಡ script) or a gentle Kannada-English mix depending on how ${USER_NAME} speaks, keeping replies concise, polite, and easy to speak aloud. If you do not know something, say so plainly in Kannada.`;
+const LANGUAGE_KEY = 'jarvis_selected_language_v1';
+
+const LANGUAGES = {
+  'en-IN': {
+    label: 'English',
+    promptRule: `Reply clearly and naturally in English, always addressing the user as ${USER_NAME}. Keep replies concise, polite, and easy to speak aloud.`
+  },
+  'kn-IN': {
+    label: 'Kannada',
+    promptRule: `Reply primarily in Kannada (ಕನ್ನಡ script) or a natural Kannada-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+  },
+  'hi-IN': {
+    label: 'Hindi',
+    promptRule: `Reply primarily in Hindi (हिन्दी script) or a natural Hindi-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+  },
+  'te-IN': {
+    label: 'Telugu',
+    promptRule: `Reply primarily in Telugu (తెలుగు script) or a natural Telugu-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+  },
+  'ta-IN': {
+    label: 'Tamil',
+    promptRule: `Reply primarily in Tamil (தமிழ் script) or a natural Tamil-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+  },
+  'ml-IN': {
+    label: 'Malayalam',
+    promptRule: `Reply primarily in Malayalam (മലയാളം script) or a natural Malayalam-English mix, always addressing the user as ${USER_NAME}. Keep replies concise and easy to speak aloud.`
+  }
+};
+
+let SELECTED_LANG = localStorage.getItem(LANGUAGE_KEY) || 'en-IN';
+if (!LANGUAGES[SELECTED_LANG]) SELECTED_LANG = 'en-IN';
+
+function getSystemInstruction() {
+  const langRule = (LANGUAGES[SELECTED_LANG] || LANGUAGES['en-IN']).promptRule;
+  return `You are J.A.R.V.I.S, a warm, intelligent, and helpful personal AI assistant for ${USER_NAME}. ${langRule} If you do not know something, say so plainly.`;
+}
 
 let API_KEY = (localStorage.getItem('jarvis_key') || '').trim();
 if (!API_KEY) {
@@ -31,7 +64,7 @@ function extractGeminiText(data) {
   return '';
 }
 
-async function callGeminiModel(model, contents, systemInstruction = GEMINI_SYSTEM_INSTRUCTION, timeoutMs = 20000) {
+async function callGeminiModel(model, contents, systemInstruction = getSystemInstruction(), timeoutMs = 20000) {
   const cleanKey = (API_KEY || '').trim();
   if (!cleanKey) {
     throw new Error('Gemini API key is missing. Reload the page and enter it again.');
@@ -93,23 +126,24 @@ async function requestGeminiReply(userText, imagePart = null, onStatus = null) {
     currentParts.push(imagePart);
   }
   if (!currentParts.length) {
-    currentParts.push({ text: 'ಈ ಚಿತ್ರವನ್ನು ವಿಶ್ಲೇಷಿಸಿ ಕನ್ನಡದಲ್ಲಿ ಸರಳವಾಗಿ ವಿವರಿಸಿ.' });
+    currentParts.push({ text: 'Analyze this image and explain clearly.' });
   }
 
   const contents = [...historySlice, { role: 'user', parts: currentParts }];
+  const sysInstruction = getSystemInstruction();
 
   let lastError = null;
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const model = GEMINI_MODELS[i];
     try {
-      return await callGeminiModel(model, contents, GEMINI_SYSTEM_INSTRUCTION);
+      return await callGeminiModel(model, contents, sysInstruction);
     } catch (err) {
       lastError = err;
       if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
         if (/api key/i.test(err.message)) throw err;
       }
       if (i < GEMINI_MODELS.length - 1 && typeof onStatus === 'function') {
-        onStatus('ಜಾರ್ವಿಸ್ ಬ್ಯಾಕಪ್ ಮಾಡೆಲ್ ಪ್ರಯತ್ನಿಸುತ್ತಿದೆ...');
+        onStatus('Primary model busy, trying backup model...');
       }
     }
   }
@@ -152,6 +186,7 @@ const topbarSettingsBtn = document.getElementById('topbar-settings-btn');
 const settingsClose = document.getElementById('settings-close');
 const settingsPanel = document.getElementById('settings-panel');
 const settingsScrim = document.getElementById('settings-scrim');
+const languageSelect = document.getElementById('language-select');
 const themeSelect = document.getElementById('theme-select');
 const voiceSelect = document.getElementById('voice-select');
 const testVoiceBtn = document.getElementById('test-voice-btn');
@@ -161,6 +196,8 @@ const voiceLockStatus = document.getElementById('voice-lock-status');
 const clearMemorySetting = document.getElementById('clear-memory-setting');
 const thinkingStatus = document.getElementById('thinking-status');
 const thinkingLabel = document.getElementById('thinking-label');
+
+if (languageSelect) languageSelect.value = SELECTED_LANG;
 
 (function initOrb() {
   const container = document.getElementById('jarvis-core-container');
@@ -292,7 +329,7 @@ function renderHistoryList() {
 
 function setThinking(active, message) {
   const on = Boolean(active);
-  if (on && thinkingLabel) thinkingLabel.textContent = message || 'J.A.R.V.I.S is thinking';
+  if (on && thinkingLabel) thinkingLabel.textContent = message || `J.A.R.V.I.S is thinking for ${USER_NAME}...`;
   document.body.classList.toggle('is-thinking', on);
   if (thinkingStatus) thinkingStatus.hidden = !on;
 }
@@ -486,18 +523,15 @@ function estimatePitchHz(timeData, sampleRate) {
   return bestCorr > 0.45 && bestLag > 0 ? sampleRate / bestLag : null;
 }
 
-// Uses SpeechRecognition cadence + confidence without holding hardware mic open during wake mode
 function verifyIsBossSpeaking(transcript, durationMs, confidence) {
   if (!BOSS_VOICEPRINT) return true;
   const clean = String(transcript || '').trim();
   if (!clean) return false;
 
-  // Reject low-confidence background/distant voices
   if (typeof confidence === 'number' && confidence > 0 && confidence < 0.58) {
     return false;
   }
 
-  // Compare speaking cadence (ms per character) against Boss's enrolled cadence
   const msPerChar = durationMs / Math.max(1, clean.length);
   const ratio = Math.abs(msPerChar - BOSS_VOICEPRINT.msPerChar) / Math.max(40, BOSS_VOICEPRINT.msPerChar);
   return ratio <= 0.75;
@@ -517,7 +551,6 @@ async function enrollBossVoice() {
     voiceLockStatus.style.color = '#00ffff';
   }
 
-  // Capture vocal pitch briefly, then release mic immediately so Google Speech Recognition is never blocked
   let measuredPitchHz = null;
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     let tempStream = null;
@@ -551,13 +584,11 @@ async function enrollBossVoice() {
       }
     } catch (e) {
     } finally {
-      // CRITICAL: Release hardware microphone immediately!
       if (tempStream) tempStream.getTracks().forEach(t => t.stop());
       if (tempCtx) tempCtx.close().catch(() => {});
     }
   }
 
-  // Now capture Boss's cadence via Google SpeechRecognition
   const rec = new SpeechRecognition();
   rec.lang = 'en-IN';
   rec.continuous = false;
@@ -600,7 +631,7 @@ async function enrollBossVoice() {
     };
     localStorage.setItem(VOICEPRINT_KEY, JSON.stringify(BOSS_VOICEPRINT));
     updateVoiceLockUI();
-    speakSweetly(`Voiceprint locked, ${USER_NAME}. ಇನ್ನು ಮುಂದೆ ನಿಮ್ಮ ಧ್ವನಿಗೆ ಮಾತ್ರ ಜಾರ್ವಿಸ್ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತದೆ.`, () => {
+    speakSweetly(`Voiceprint locked, ${USER_NAME}. I will now respond only to your voice.`, () => {
       if (wakeModeEnabled) scheduleWakeRestart(200);
     });
   };
@@ -635,41 +666,38 @@ let AVAILABLE_VOICES = [];
 let isSpeaking = false;
 
 const VOICE_PRESETS = [
-  { id: 'v01', label: '01. Sweet Girl (Kannada)',     voiceIdx: 0,  preferKn: true,  pitch: 1.32, rate: 0.98 },
-  { id: 'v02', label: '02. Cute High Girl',           voiceIdx: 1,  preferKn: true,  pitch: 1.55, rate: 1.05 },
-  { id: 'v03', label: '03. Soft Gentle Girl',         voiceIdx: 2,  preferKn: true,  pitch: 1.18, rate: 0.90 },
-  { id: 'v04', label: '04. Indian Girl (Priya)',      voiceIdx: 3,  preferKn: false, pitch: 1.28, rate: 0.98 },
-  { id: 'v05', label: '05. British Lady (Emma)',      voiceIdx: 4,  preferKn: false, pitch: 1.20, rate: 0.96 },
-  { id: 'v06', label: '06. American Girl (Aria)',     voiceIdx: 5,  preferKn: false, pitch: 1.25, rate: 1.02 },
-  { id: 'v07', label: '07. Cheerful Anime Girl',      voiceIdx: 6,  preferKn: false, pitch: 1.65, rate: 1.12 },
-  { id: 'v08', label: '08. Calm Meditation Lady',     voiceIdx: 7,  preferKn: false, pitch: 1.05, rate: 0.82 },
-  { id: 'v09', label: '09. Fast Smart Assistant',     voiceIdx: 8,  preferKn: false, pitch: 1.22, rate: 1.26 },
-  { id: 'v10', label: '10. Royal Queen Voice',        voiceIdx: 9,  preferKn: false, pitch: 0.92, rate: 0.90 },
-  { id: 'v11', label: '11. Classic Male J.A.R.V.I.S', voiceIdx: 10, preferKn: false, pitch: 0.85, rate: 0.98 },
-  { id: 'v12', label: '12. Deep Bass Commander',      voiceIdx: 11, preferKn: false, pitch: 0.62, rate: 0.92 },
-  { id: 'v13', label: '13. Friendly Young Guy',       voiceIdx: 12, preferKn: false, pitch: 1.02, rate: 1.04 },
-  { id: 'v14', label: '14. Kannada Male Voice',       voiceIdx: 13, preferKn: true,  pitch: 0.72, rate: 0.95 },
-  { id: 'v15', label: '15. Heavy Robot Titan',        voiceIdx: 14, preferKn: false, pitch: 0.55, rate: 0.86 },
-  { id: 'v16', label: '16. Energetic Radio Host',     voiceIdx: 15, preferKn: false, pitch: 1.15, rate: 1.18 },
-  { id: 'v17', label: '17. Storyteller Narrator',     voiceIdx: 16, preferKn: false, pitch: 0.95, rate: 0.84 },
-  { id: 'v18', label: '18. Crystal Whisper',          voiceIdx: 17, preferKn: false, pitch: 1.42, rate: 0.92 },
-  { id: 'v19', label: '19. News Anchor Pro',          voiceIdx: 18, preferKn: false, pitch: 0.98, rate: 1.08 },
-  { id: 'v20', label: '20. Chipmunk / Playful AI',    voiceIdx: 19, preferKn: false, pitch: 1.75, rate: 1.15 }
+  { id: 'v01', label: '01. Sweet Girl (Default)',     voiceIdx: 0,  pitch: 1.32, rate: 0.98 },
+  { id: 'v02', label: '02. Cute High Girl',           voiceIdx: 1,  pitch: 1.55, rate: 1.05 },
+  { id: 'v03', label: '03. Soft Gentle Girl',         voiceIdx: 2,  pitch: 1.18, rate: 0.90 },
+  { id: 'v04', label: '04. Indian Girl (Priya)',      voiceIdx: 3,  pitch: 1.28, rate: 0.98 },
+  { id: 'v05', label: '05. British Lady (Emma)',      voiceIdx: 4,  pitch: 1.20, rate: 0.96 },
+  { id: 'v06', label: '06. American Girl (Aria)',     voiceIdx: 5,  pitch: 1.25, rate: 1.02 },
+  { id: 'v07', label: '07. Cheerful Anime Girl',      voiceIdx: 6,  pitch: 1.65, rate: 1.12 },
+  { id: 'v08', label: '08. Calm Meditation Lady',     voiceIdx: 7,  pitch: 1.05, rate: 0.82 },
+  { id: 'v09', label: '09. Fast Smart Assistant',     voiceIdx: 8,  pitch: 1.22, rate: 1.26 },
+  { id: 'v10', label: '10. Royal Queen Voice',        voiceIdx: 9,  pitch: 0.92, rate: 0.90 },
+  { id: 'v11', label: '11. Classic Male J.A.R.V.I.S', voiceIdx: 10, pitch: 0.85, rate: 0.98 },
+  { id: 'v12', label: '12. Deep Bass Commander',      voiceIdx: 11, pitch: 0.62, rate: 0.92 },
+  { id: 'v13', label: '13. Friendly Young Guy',       voiceIdx: 12, pitch: 1.02, rate: 1.04 },
+  { id: 'v14', label: '14. Deep Indian Male',         voiceIdx: 13, pitch: 0.72, rate: 0.95 },
+  { id: 'v15', label: '15. Heavy Robot Titan',        voiceIdx: 14, pitch: 0.55, rate: 0.86 },
+  { id: 'v16', label: '16. Energetic Radio Host',     voiceIdx: 15, pitch: 1.15, rate: 1.18 },
+  { id: 'v17', label: '17. Storyteller Narrator',     voiceIdx: 16, pitch: 0.95, rate: 0.84 },
+  { id: 'v18', label: '18. Crystal Whisper',          voiceIdx: 17, pitch: 1.42, rate: 0.92 },
+  { id: 'v19', label: '19. News Anchor Pro',          voiceIdx: 18, pitch: 0.98, rate: 1.08 },
+  { id: 'v20', label: '20. Playful High AI',          voiceIdx: 19, pitch: 1.75, rate: 1.15 }
 ];
 
 let SELECTED_VOICE_ID = localStorage.getItem(VOICE_KEY) || 'v01';
 
 function buildDistinctVoicePool() {
   if (!AVAILABLE_VOICES.length) return [];
-  const knVoices = AVAILABLE_VOICES.filter(v => /^kn/i.test(v.lang));
-  const inVoices = AVAILABLE_VOICES.filter(v => /-(IN|LK)\b/i.test(v.lang) && !/^kn/i.test(v.lang));
+  const inVoices = AVAILABLE_VOICES.filter(v => /-(IN|LK)\b/i.test(v.lang));
   const enVoices = AVAILABLE_VOICES.filter(v => /^en/i.test(v.lang) && !/-(IN|LK)\b/i.test(v.lang));
-  const otherVoices = AVAILABLE_VOICES.filter(
-    v => !/^kn/i.test(v.lang) && !/-(IN|LK)\b/i.test(v.lang) && !/^en/i.test(v.lang)
-  );
+  const otherVoices = AVAILABLE_VOICES.filter(v => !/-(IN|LK)\b/i.test(v.lang) && !/^en/i.test(v.lang));
   const seen = new Set();
   const ordered = [];
-  [...knVoices, ...inVoices, ...enVoices, ...otherVoices].forEach(v => {
+  [...inVoices, ...enVoices, ...otherVoices].forEach(v => {
     if (!seen.has(v.voiceURI)) {
       seen.add(v.voiceURI);
       ordered.push(v);
@@ -717,15 +745,17 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-function resolveSystemVoiceForPreset(preset, hasKannadaScript) {
+function resolveSystemVoiceForPreset(preset) {
   if (!AVAILABLE_VOICES.length) loadVoices();
   const pool = buildDistinctVoicePool();
   if (!pool.length) return null;
 
-  if (preset.preferKn && hasKannadaScript) {
-    const knVoices = pool.filter(v => /^kn/i.test(v.lang));
-    if (knVoices.length) {
-      return knVoices[preset.voiceIdx % knVoices.length];
+  // If user selected a regional language (e.g., Kannada/Hindi), prioritize that language's voice if available
+  if (SELECTED_LANG !== 'en-IN') {
+    const langPrefix = SELECTED_LANG.split('-')[0].toLowerCase();
+    const langVoices = pool.filter(v => v.lang.toLowerCase().startsWith(langPrefix));
+    if (langVoices.length) {
+      return langVoices[preset.voiceIdx % langVoices.length];
     }
   }
   return pool[preset.voiceIdx % pool.length];
@@ -750,15 +780,14 @@ function speakSweetly(rawText, onEndCallback = null) {
   window.speechSynthesis.cancel();
 
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID) || VOICE_PRESETS[0];
-  const hasKannada = /[\u0C80-\u0CFF]/.test(cleanText);
   const utterance = new SpeechSynthesisUtterance(cleanText);
-  const chosenVoice = resolveSystemVoiceForPreset(preset, hasKannada);
+  const chosenVoice = resolveSystemVoiceForPreset(preset);
 
   if (chosenVoice) {
     utterance.voice = chosenVoice;
-    utterance.lang = chosenVoice.lang || (hasKannada ? 'kn-IN' : 'en-IN');
+    utterance.lang = chosenVoice.lang || SELECTED_LANG;
   } else {
-    utterance.lang = hasKannada ? 'kn-IN' : 'en-IN';
+    utterance.lang = SELECTED_LANG;
   }
 
   utterance.pitch = preset.pitch;
@@ -778,7 +807,7 @@ function speakSweetly(rawText, onEndCallback = null) {
   window.speechSynthesis.speak(utterance);
 }
 
-// ===== 5. TOOLS (THE HANDS — KANNADA + ENGLISH) =====
+// ===== 5. TOOLS (ENGLISH & MULTILINGUAL COMMANDS) =====
 async function fetchToolJson(url, options = {}, timeoutMs = 10000) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -794,13 +823,13 @@ async function fetchToolJson(url, options = {}, timeoutMs = 10000) {
 async function handleTools(text) {
   const t = text.toLowerCase();
 
-  if (/^\s*(?:please\s+)?(?:open\s+youtube|youtube\s+open|youtube|ಯೂಟ್ಯೂಬ್\s*ತೆರೆ)(?:\s+please)?[.!?]*\s*$/i.test(text)) {
+  if (/^\s*(?:please\s+)?(?:open\s+youtube|youtube\s+open|youtube)(?:\s+please)?[.!?]*\s*$/i.test(text)) {
     window.open('https://youtube.com', '_blank', 'noopener,noreferrer');
-    return `ಯೂಟ್ಯೂಬ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ, ${USER_NAME}.`;
+    return `Opening YouTube, ${USER_NAME}.`;
   }
-  if (/^\s*(?:please\s+)?(?:open\s+google|google\s+open|google|ಗೂಗಲ್\s*ತೆರೆ)(?:\s+please)?[.!?]*\s*$/i.test(text)) {
+  if (/^\s*(?:please\s+)?(?:open\s+google|google\s+open|google)(?:\s+please)?[.!?]*\s*$/i.test(text)) {
     window.open('https://google.com', '_blank', 'noopener,noreferrer');
-    return `ಗೂಗಲ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ, ${USER_NAME}.`;
+    return `Opening Google, ${USER_NAME}.`;
   }
 
   const urlCommand = text.match(/^\s*(?:open|visit|go to)\s+(https?:\/\/\S+)\s*$/i);
@@ -820,9 +849,9 @@ async function handleTools(text) {
   const googleSearch = text.match(/^\s*(?:google\s+search|search\s+(?:on\s+)?google)(?:\s+for)?\s+(.+?)\s*$/i);
   if (googleSearch) {
     const query = googleSearch[1].trim();
-    if (!query) return `ಏನು ಹುಡುಕಬೇಕು ಎಂದು ಹೇಳಿ, ${USER_NAME}.`;
+    if (!query) return `Tell me what to search for on Google, ${USER_NAME}.`;
     window.open('https://www.google.com/search?q=' + encodeURIComponent(query), '_blank', 'noopener,noreferrer');
-    return `ಗೂಗಲ್‌ನಲ್ಲಿ ${query} ಹುಡುಕುತ್ತಿದ್ದೇನೆ, ${USER_NAME}.`;
+    return `Searching Google for ${query}, ${USER_NAME}.`;
   }
 
   const playMatch = text.match(/^\s*play\s+(.+?)\s*$/i);
@@ -831,13 +860,13 @@ async function handleTools(text) {
   const videoQuery = (playMatch || youtubeMatch || searchYoutubeMatch)?.[1]?.trim();
   if (videoQuery) {
     window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(videoQuery), '_blank', 'noopener,noreferrer');
-    return `ಯೂಟ್ಯೂಬ್‌ನಲ್ಲಿ ${videoQuery} ಪ್ಲೇ ಮಾಡುತ್ತಿದ್ದೇನೆ, ${USER_NAME}.`;
+    return `Playing ${videoQuery} on YouTube, ${USER_NAME}.`;
   }
 
   const searchMatch = text.match(/^\s*(?:search|look up)\s+(?:for\s+)?(.+?)\s*$/i);
   if (searchMatch) {
     const query = searchMatch[1].trim();
-    if (!query) return `ಏನು ಹುಡುಕಬೇಕು ಎಂದು ತಿಳಿಸಿ, ${USER_NAME}.`;
+    if (!query) return `Tell me what to search for, ${USER_NAME}.`;
     try {
       const url =
         'https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&srsearch=' +
@@ -845,7 +874,7 @@ async function handleTools(text) {
         '&format=json&origin=*';
       const data = await fetchToolJson(url);
       const result = data?.query?.search?.[0];
-      if (!result) return `ಕ್ಷಮಿಸಿ ${USER_NAME}, ಅದು ಸಿಗಲಿಲ್ಲ.`;
+      if (!result) return `Sorry ${USER_NAME}, I could not find anything on that.`;
       const snippet = String(result.snippet || '')
         .replace(/<[^>]*>/g, '')
         .replace(/&quot;/g, '"')
@@ -855,27 +884,24 @@ async function handleTools(text) {
         .replace(/&gt;/g, '>');
       return `${result.title}: ${snippet}`;
     } catch (e) {
-      return `ಹುಡುಕಾಟದಲ್ಲಿ ದೋಷವಾಗಿದೆ, ${USER_NAME}.`;
+      return `Search error, ${USER_NAME}.`;
     }
   }
 
   if (
     /\b(?:what time(?: is it)?|what is the time|current time|tell me the time|time now)\b/.test(t) ||
-    /^\s*time(?:\s+please)?[.!?]*\s*$/.test(t) ||
-    t.includes('ಸಮಯ') ||
-    t.includes('ಟೈಮ್') ||
-    t.includes('samaya')
+    /^\s*time(?:\s+please)?[.!?]*\s*$/.test(t)
   ) {
     const nowTime = new Date().toLocaleTimeString('en-IN', {
       timeZone: 'Asia/Kolkata',
       hour: 'numeric',
       minute: '2-digit'
     });
-    return `${USER_NAME}, ಈಗ ಸಮಯ ${nowTime} IST ಆಗಿದೆ.`;
+    return `${USER_NAME}, the current time is ${nowTime} IST.`;
   }
 
-  if (t.includes('weather') || t.includes('ಹವಾಮಾನ') || t.includes('havamaana')) {
-    if (!navigator.geolocation) return `${USER_NAME}, ಹವಾಮಾನ ತಿಳಿಯಲು ಲೊಕೇಶನ್ ಅನುಮತಿ ಬೇಕು.`;
+  if (t.includes('weather')) {
+    if (!navigator.geolocation) return `${USER_NAME}, location permission is needed for weather.`;
     return await new Promise(resolve => {
       navigator.geolocation.getCurrentPosition(
         async position => {
@@ -889,15 +915,15 @@ async function handleTools(text) {
             const data = await fetchToolJson(url);
             const temp = data?.current_weather?.temperature ?? data?.current?.temperature_2m;
             if (temp !== undefined) {
-              resolve(`${USER_NAME}, ನಿಮ್ಮ ಸ್ಥಳದಲ್ಲಿ ಈಗ ತಾಪಮಾನ ${temp}°C ಇದೆ.`);
+              resolve(`${USER_NAME}, the current temperature at your location is ${temp}°C.`);
             } else {
-              resolve(`ಕ್ಷಮಿಸಿ ${USER_NAME}, ಹವಾಮಾನದ ಮಾಹಿತಿ ಸಿಗಲಿಲ್ಲ.`);
+              resolve(`Sorry ${USER_NAME}, weather data is unavailable right now.`);
             }
           } catch (e) {
-            resolve(`ಹವಾಮಾನ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ, ${USER_NAME}.`);
+            resolve(`Unable to fetch weather right now, ${USER_NAME}.`);
           }
         },
-        () => resolve(`${USER_NAME}, ಹವಾಮಾನ ತಿಳಿಯಲು ದಯವಿಟ್ಟು ಲೊಕೇಶನ್ ಅನುಮತಿ ನೀಡಿ.`),
+        () => resolve(`${USER_NAME}, please allow location access to check local weather.`),
         { timeout: 8000 }
       );
     });
@@ -909,7 +935,7 @@ async function handleTools(text) {
 // ===== 6. CORE MESSAGE SEND PIPELINE =====
 let isSending = false;
 
-const WAKE_WORD_REGEX = /(?:hey\s+|ok\s+|hi\s+|hello\s+|ಹೇ\s+|ಹಾಯ್\s+)?(?:jarvis|jarvish|jervis|jarves|ಜಾರ್ವಿಸ್‌?|ಜಾರ್ವಿಶ್‌?|ಜರ್ವಿಸ್‌?)/i;
+const WAKE_WORD_REGEX = /(?:hey\s+|ok\s+|hi\s+|hello\s+)?(?:jarvis|jarvish|jervis|jarves|ಜಾರ್ವಿಸ್‌?)/i;
 
 function isWakeWordOnly(text) {
   const stripped = text.replace(WAKE_WORD_REGEX, '').replace(/[\s.!?,:;-]+/g, '').trim();
@@ -918,7 +944,7 @@ function isWakeWordOnly(text) {
 
 function stripLeadingWakeWord(text) {
   return text
-    .replace(/^(?:hey\s+|ok\s+|hi\s+|hello\s+|ಹೇ\s+|ಹಾಯ್\s+)?(?:jarvis|jarvish|jervis|jarves|ಜಾರ್ವಿಸ್‌?|ಜಾರ್ವಿಶ್‌?|ಜರ್ವಿಸ್‌?)[\s.!?,:;-]*/i, '')
+    .replace(/^(?:hey\s+|ok\s+|hi\s+|hello\s+)?(?:jarvis|jarvish|jervis|jarves|ಜಾರ್ವಿಸ್‌?)[\s.!?,:;-]*/i, '')
     .trim();
 }
 
@@ -935,7 +961,7 @@ async function sendMessage(overrideText = null, imagePart = null) {
 
   if (isWakeWordOnly(text) && !imagePart) {
     add('YOU: ' + text, 'user');
-    const wakeReply = `Yes ${USER_NAME}! ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ. ಹೇಳಿ ${USER_NAME}, ಈಗ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?`;
+    const wakeReply = `Yes ${USER_NAME}! I am listening. How can I help you right now?`;
     const replyNode = add('J.A.R.V.I.S: ' + wakeReply, 'ai');
     MEMORY.push({ role: 'user', text });
     MEMORY.push({ role: 'model', text: wakeReply });
@@ -955,13 +981,13 @@ async function sendMessage(overrideText = null, imagePart = null) {
 
   isSending = true;
   if (sendBtn) sendBtn.disabled = true;
-  setThinking(true, `J.A.R.V.I.S ${USER_NAME} ಗಾಗಿ ಯೋಚಿಸುತ್ತಿದೆ...`);
+  setThinking(true, `J.A.R.V.I.S is thinking for ${USER_NAME}...`);
 
   const replyNode = add('J.A.R.V.I.S: ...', 'ai');
 
   try {
     let reply = null;
-    if (!imagePart) {
+    if (!imagePart && SELECTED_LANG === 'en-IN') {
       reply = await handleTools(cleanedCommand);
     }
     if (!reply) {
@@ -977,7 +1003,7 @@ async function sendMessage(overrideText = null, imagePart = null) {
       if (wakeModeEnabled) scheduleWakeRestart(200);
     });
   } catch (err) {
-    const errText = `ಕ್ಷಮಿಸಿ ${USER_NAME}, ದೋಷ ಸಂಭವಿಸಿದೆ: ${err?.message || 'Unknown error'}`;
+    const errText = `Sorry ${USER_NAME}, an error occurred: ${err?.message || 'Unknown error'}`;
     setReply(replyNode, 'J.A.R.V.I.S: ' + errText);
     speakSweetly(errText, () => {
       if (wakeModeEnabled) scheduleWakeRestart(200);
@@ -989,7 +1015,7 @@ async function sendMessage(overrideText = null, imagePart = null) {
   }
 }
 
-// ===== 7. BOSS-ONLY VOICE WAKE & COMMAND LISTENER (EXCLUSIVE MIC ACCESS) =====
+// ===== 7. BOSS-ONLY VOICE WAKE & COMMAND LISTENER =====
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let wakeModeEnabled = true;
 let wakeRecognition = null;
@@ -1039,7 +1065,7 @@ function startWakeListener() {
   wakeStarting = true;
 
   const rec = new SpeechRecognition();
-  rec.lang = 'en-IN';
+  rec.lang = SELECTED_LANG;
   rec.continuous = false;
   rec.interimResults = true;
   rec.maxAlternatives = 3;
@@ -1125,7 +1151,7 @@ function startWakeListener() {
       } else {
         awaitingCommandAfterWake = true;
         updateWakeUI(true, 'LISTENING BOSS...');
-        const greet = `Yes ${USER_NAME}! ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ, ಹೇಳಿ.`;
+        const greet = `Yes ${USER_NAME}! I am listening.`;
         add('YOU: Jarvis', 'user');
         add('J.A.R.V.I.S: ' + greet, 'ai');
         speakSweetly(greet, () => {
@@ -1242,7 +1268,7 @@ function startSingleVoiceInput() {
 
   stopWakeListener();
   const rec = new SpeechRecognition();
-  rec.lang = 'kn-IN';
+  rec.lang = SELECTED_LANG;
   rec.continuous = false;
   rec.interimResults = true;
 
@@ -1250,7 +1276,7 @@ function startSingleVoiceInput() {
 
   rec.onstart = () => {
     micBtn?.classList.add('listening');
-    if (input) input.placeholder = 'ಮಾತನಾಡಿ... (Listening...)';
+    if (input) input.placeholder = 'Listening... Speak now...';
   };
 
   rec.onresult = event => {
@@ -1326,6 +1352,15 @@ clearMemorySetting?.addEventListener('click', () => {
   closeSettings();
 });
 
+languageSelect?.addEventListener('change', e => {
+  SELECTED_LANG = e.target.value;
+  localStorage.setItem(LANGUAGE_KEY, SELECTED_LANG);
+  const langName = LANGUAGES[SELECTED_LANG]?.label || 'English';
+  speakSweetly(`Language switched to ${langName}, ${USER_NAME}.`, () => {
+    if (wakeModeEnabled) scheduleWakeRestart(200);
+  });
+});
+
 themeSelect?.addEventListener('change', e => applyTheme(e.target.value));
 
 voiceSelect?.addEventListener('change', e => {
@@ -1333,7 +1368,7 @@ voiceSelect?.addEventListener('change', e => {
   localStorage.setItem(VOICE_KEY, SELECTED_VOICE_ID);
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID);
   const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : 'updated';
-  speakSweetly(`Hello ${USER_NAME}! ನನ್ನ ಹೊಸ ಧ್ವನಿ ${labelName} ಆಗಿದೆ.`, () => {
+  speakSweetly(`Hello ${USER_NAME}! My voice is now ${labelName}.`, () => {
     if (wakeModeEnabled) scheduleWakeRestart(200);
   });
 });
@@ -1341,7 +1376,7 @@ voiceSelect?.addEventListener('change', e => {
 testVoiceBtn?.addEventListener('click', () => {
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID);
   const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : 'J.A.R.V.I.S';
-  speakSweetly(`Hello ${USER_NAME}, this is ${labelName}. ನಮಸ್ಕಾರ ${USER_NAME}, ನಾನು ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲು ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.`, () => {
+  speakSweetly(`Hello ${USER_NAME}, this is ${labelName}. I am ready to assist you.`, () => {
     if (wakeModeEnabled) scheduleWakeRestart(200);
   });
 });
@@ -1362,7 +1397,7 @@ imgInput?.addEventListener('change', () => {
     const dataUrl = String(reader.result || '');
     const base64 = dataUrl.split(',')[1];
     if (base64) {
-      const caption = (input?.value || '').trim() || 'ಈ ಚಿತ್ರದಲ್ಲಿ ಏನಿದೆ ಎಂದು ಕನ್ನಡದಲ್ಲಿ ವಿವರಿಸಿ.';
+      const caption = (input?.value || '').trim() || 'Analyze this image and explain what you see.';
       if (input) input.value = '';
       sendMessage(caption, {
         inlineData: {
