@@ -6,11 +6,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d12">
+  <meta name="theme-color" content="#0f090b">
   <meta name="description" content="J.A.R.V.I.S personal AI assistant for Boss">
   <title>J.A.R.V.I.S — Personal AI</title>
 
-  <link rel="stylesheet" href="style.css?v=jarvis-boss-en-lang-v1">
+  <link rel="stylesheet" href="style.css?v=jarvis-boss-red-en-v1">
 
   <!-- Orbs Library -->
   <script src="https://cdn.jsdelivr.net/npm/orbs@latest/dist/orbs.min.js"></script>
@@ -29,27 +29,27 @@
 
     #jarvis-core-container canvas {
       border-radius: 50%;
-      box-shadow: 0 0 30px rgba(0, 255, 255, 0.4);
-      filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.6));
+      box-shadow: 0 0 32px rgba(255, 46, 76, 0.48);
+      filter: drop-shadow(0 0 12px rgba(255, 46, 76, 0.65));
       transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
 
     body.wake-active #jarvis-core-container canvas {
-      box-shadow: 0 0 42px rgba(0, 255, 255, 0.75);
+      box-shadow: 0 0 46px rgba(255, 46, 76, 0.85);
       transform: scale(1.05);
     }
 
     .wake-button.active {
-      color: #00ffff;
-      background: rgba(0, 255, 255, 0.14);
-      border-color: rgba(0, 255, 255, 0.45);
-      box-shadow: 0 0 14px rgba(0, 255, 255, 0.25);
+      color: #ff3b5c;
+      background: rgba(255, 46, 76, 0.16);
+      border-color: rgba(255, 46, 76, 0.5);
+      box-shadow: 0 0 14px rgba(255, 46, 76, 0.28);
     }
 
     .voice-button.listening {
-      color: #00ffff;
-      background: rgba(0, 255, 255, 0.16);
-      box-shadow: 0 0 14px rgba(0, 255, 255, 0.3);
+      color: #ff3b5c;
+      background: rgba(255, 46, 76, 0.18);
+      box-shadow: 0 0 14px rgba(255, 46, 76, 0.32);
     }
 
     .voice-lock-box {
@@ -139,7 +139,7 @@
             </svg>
           </button>
 
-          <span id="wake-status" style="font-size: 0.7rem; color: #00ffff; margin-right: 2px;">WAKE: ON</span>
+          <span id="wake-status" style="font-size: 0.7rem; color: #ff3b5c; margin-right: 2px;">WAKE: ON</span>
 
           <button class="icon-button clear-button" id="topbar-settings-btn" type="button" aria-label="Open Settings" title="Settings, Language &amp; Voices">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
@@ -158,7 +158,7 @@
           <div class="welcome-copy">
             <p class="eyebrow"><span></span> WELCOME BACK, BOSS</p>
             <h1>How can I help today, Boss?</h1>
-            <p class="welcome-subtitle">Say "Jarvis" anytime or type a message below. Change language or voice anytime in Settings.</p>
+            <p class="welcome-subtitle">Say "Jarvis" anytime or type a message below. Change language, theme, or voice anytime in Settings.</p>
           </div>
           <div class="prompt-grid" aria-label="Suggested prompts">
             <button class="prompt-card" type="button" data-prompt="Jarvis, give me my morning briefing">
@@ -242,7 +242,7 @@
         <label for="theme-select">Appearance</label>
         <p>Set the tone of your workspace.</p>
         <select id="theme-select">
-          <option value="dark">Midnight · dark</option>
+          <option value="dark">Crimson · red (Default)</option>
           <option value="light">Silver · light</option>
         </select>
       </div>
@@ -254,6 +254,6 @@
     </aside>
   </div>
 
-  <script src="script.js?v=jarvis-boss-en-lang-v1"></script>
+  <script src="script.js?v=jarvis-boss-red-en-v1"></script>
 </body>
 </html>
