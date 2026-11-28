@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="kn" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <link rel="manifest" href="./manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,7 +10,7 @@
   <meta name="description" content="J.A.R.V.I.S personal AI assistant for Boss">
   <title>J.A.R.V.I.S — Personal AI</title>
 
-  <link rel="stylesheet" href="style.css?v=jarvis-boss-voicelock-v1">
+  <link rel="stylesheet" href="style.css?v=jarvis-boss-en-lang-v1">
 
   <!-- Orbs Library -->
   <script src="https://cdn.jsdelivr.net/npm/orbs@latest/dist/orbs.min.js"></script>
@@ -141,7 +141,7 @@
 
           <span id="wake-status" style="font-size: 0.7rem; color: #00ffff; margin-right: 2px;">WAKE: ON</span>
 
-          <button class="icon-button clear-button" id="topbar-settings-btn" type="button" aria-label="Open Settings" title="Settings, Voice Lock &amp; Voices">
+          <button class="icon-button clear-button" id="topbar-settings-btn" type="button" aria-label="Open Settings" title="Settings, Language &amp; Voices">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
           </button>
 
@@ -158,19 +158,19 @@
           <div class="welcome-copy">
             <p class="eyebrow"><span></span> WELCOME BACK, BOSS</p>
             <h1>How can I help today, Boss?</h1>
-            <p class="welcome-subtitle">ನಮಸ್ಕಾರ ಬಾಸ್! "Jarvis" ಎಂದು ಕರೆಯಿರಿ ಅಥವಾ Settings ನಲ್ಲಿ ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು ಲಾಕ್ ಮಾಡಿ.</p>
+            <p class="welcome-subtitle">Say "Jarvis" anytime or type a message below. Change language or voice anytime in Settings.</p>
           </div>
           <div class="prompt-grid" aria-label="Suggested prompts">
-            <button class="prompt-card" type="button" data-prompt="Jarvis, give me my morning briefing in Kannada">
+            <button class="prompt-card" type="button" data-prompt="Jarvis, give me my morning briefing">
               <span class="prompt-icon">✦</span><span><strong>Morning briefing</strong><small>Start your day informed</small></span><span class="prompt-arrow">↗</span>
             </button>
             <button class="prompt-card" type="button" data-prompt="What is the weather today?">
               <span class="prompt-icon">◌</span><span><strong>Check the weather</strong><small>Get a local forecast</small></span><span class="prompt-arrow">↗</span>
             </button>
-            <button class="prompt-card" type="button" data-prompt="ಇವತ್ತಿನ ಸಮಯ ಎಷ್ಟು?">
-              <span class="prompt-icon">◇</span><span><strong>ಸಮಯ ತಿಳಿಯಿರಿ</strong><small>Check current IST time</small></span><span class="prompt-arrow">↗</span>
+            <button class="prompt-card" type="button" data-prompt="What is the current time?">
+              <span class="prompt-icon">◇</span><span><strong>Check the time</strong><small>Get current IST time</small></span><span class="prompt-arrow">↗</span>
             </button>
-            <button class="prompt-card" type="button" data-prompt="Tell me a useful idea for today in Kannada">
+            <button class="prompt-card" type="button" data-prompt="Tell me a useful idea for today">
               <span class="prompt-icon">⌁</span><span><strong>Explore an idea</strong><small>Think something through</small></span><span class="prompt-arrow">↗</span>
             </button>
           </div>
@@ -207,10 +207,23 @@
       <div class="settings-header"><div><p class="eyebrow">PREFERENCES</p><h2 id="settings-title">Settings</h2></div><button class="icon-button" id="settings-close" type="button" aria-label="Close settings">×</button></div>
 
       <div class="settings-group">
+        <label for="language-select">Language</label>
+        <p>Select the language J.A.R.V.I.S uses for replies and voice recognition.</p>
+        <select id="language-select">
+          <option value="en-IN">English (Default)</option>
+          <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
+          <option value="hi-IN">Hindi (हिन्दी)</option>
+          <option value="te-IN">Telugu (తెలుగు)</option>
+          <option value="ta-IN">Tamil (தமிழ்)</option>
+          <option value="ml-IN">Malayalam (മലയാളം)</option>
+        </select>
+      </div>
+
+      <div class="settings-group">
         <label>Boss Voiceprint Lock (Only Your Voice)</label>
-        <p>Train J.A.R.V.I.S to wake up ONLY when it hears your voice and ignore others.</p>
+        <p>Train J.A.R.V.I.S to wake up only when it hears your voice and ignore others.</p>
         <div class="voice-lock-box">
-          <div class="voice-lock-status" id="voice-lock-status">Status: Unlocked (Responds to any voice)</div>
+          <div class="voice-lock-status" id="voice-lock-status">Unlocked (Responds to any voice)</div>
           <div class="voice-lock-actions">
             <button class="voice-test-button" id="enroll-voice-btn" type="button" style="margin-top:0">🎙️ Record My Voice (3s)</button>
             <button class="voice-lock-reset" id="reset-voice-lock-btn" type="button" hidden>Clear</button>
@@ -220,7 +233,7 @@
 
       <div class="settings-group">
         <label for="voice-select">Assistant Voice (20 Voices)</label>
-        <p>Choose from 20 voice styles for J.A.R.V.I.S (Kannada &amp; English).</p>
+        <p>Choose from 20 voice styles for J.A.R.V.I.S.</p>
         <select id="voice-select"></select>
         <button class="voice-test-button" id="test-voice-btn" type="button">▶ Test Selected Voice</button>
       </div>
@@ -241,6 +254,6 @@
     </aside>
   </div>
 
-  <script src="script.js?v=jarvis-boss-voicelock-v1"></script>
+  <script src="script.js?v=jarvis-boss-en-lang-v1"></script>
 </body>
 </html>
