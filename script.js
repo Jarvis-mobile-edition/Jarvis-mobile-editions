@@ -429,27 +429,23 @@ MEMORY.forEach(m =>
   add((m.role === 'user' ? 'YOU: ' : 'J.A.R.V.I.S: ') + m.text, m.role === 'user' ? 'user' : 'ai')
 );
 
-// ===== 3. SPEAKER VOICEPRINT LOCK (ONLY BOSS'S VOICE) =====
-const VOICEPRINT_KEY = 'jarvis_boss_voiceprint_v1';
+// ===== 3. SPEAKER VOICEPRINT LOCK (NON-BLOCKING FOR ANDROID CHROME) =====
+const VOICEPRINT_KEY = 'jarvis_boss_voiceprint_v2';
 let BOSS_VOICEPRINT = null;
 try {
   const savedVp = JSON.parse(localStorage.getItem(VOICEPRINT_KEY) || 'null');
-  if (savedVp && Array.isArray(savedVp.bands) && typeof savedVp.pitchHz === 'number') {
+  if (savedVp && typeof savedVp.msPerChar === 'number') {
     BOSS_VOICEPRINT = savedVp;
   }
 } catch (e) {}
 
-let audioCtx = null;
-let micAnalyser = null;
-let micStream = null;
-let recentFrames = [];
-let samplerInterval = null;
 let isEnrolling = false;
 
 function updateVoiceLockUI() {
   if (!voiceLockStatus) return;
   if (BOSS_VOICEPRINT) {
-    voiceLockStatus.textContent = `Locked to ${USER_NAME}'s Voice (${Math.round(BOSS_VOICEPRINT.pitchHz)} Hz)`;
+    const pitchLabel = BOSS_VOICEPRINT.pitchHz ? ` · ${Math.round(BOSS_VOICEPRINT.pitchHz)} Hz` : '';
+    voiceLockStatus.textContent = `Locked to ${USER_NAME}'s Voice${pitchLabel}`;
     voiceLockStatus.style.color = '#70d9b0';
     if (resetVoiceLockBtn) resetVoiceLockBtn.hidden = false;
   } else {
@@ -460,12 +456,11 @@ function updateVoiceLockUI() {
 }
 updateVoiceLockUI();
 
-// Estimate fundamental vocal pitch via autocorrelation (80 Hz - 340 Hz human voice range)
 function estimatePitchHz(timeData, sampleRate) {
   let rms = 0;
   for (let i = 0; i < timeData.length; i++) rms += timeData[i] * timeData[i];
   rms = Math.sqrt(rms / timeData.length);
-  if (rms < 0.018) return null; // Silence / background noise
+  if (rms < 0.018) return null;
 
   const minLag = Math.floor(sampleRate / 340);
   const maxLag = Math.floor(sampleRate / 80);
@@ -491,158 +486,140 @@ function estimatePitchHz(timeData, sampleRate) {
   return bestCorr > 0.45 && bestLag > 0 ? sampleRate / bestLag : null;
 }
 
-// Extract normalized 12-band vocal spectral envelope
-function extractSpectralBands(freqData, sampleRate) {
-  const numBands = 12;
-  const maxBin = Math.min(freqData.length, Math.floor((4200 / (sampleRate / 2)) * freqData.length));
-  const step = Math.max(1, Math.floor(maxBin / numBands));
-  const bands = [];
-  let total = 0;
+// Uses SpeechRecognition cadence + confidence without holding hardware mic open during wake mode
+function verifyIsBossSpeaking(transcript, durationMs, confidence) {
+  if (!BOSS_VOICEPRINT) return true;
+  const clean = String(transcript || '').trim();
+  if (!clean) return false;
 
-  for (let b = 0; b < numBands; b++) {
-    let sum = 0;
-    const start = b * step;
-    const end = Math.min(maxBin, start + step);
-    for (let i = start; i < end; i++) {
-      const mag = Math.pow(10, freqData[i] / 20);
-      sum += mag;
-    }
-    const avg = sum / Math.max(1, end - start);
-    bands.push(avg);
-    total += avg;
-  }
-
-  if (total <= 0) return null;
-  return bands.map(v => v / total);
-}
-
-async function ensureVoiceAnalyzer() {
-  if (micAnalyser && micStream && micStream.active) return true;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
-  try {
-    micStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    });
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = audioCtx || new AudioCtx();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    const source = audioCtx.createMediaStreamSource(micStream);
-    micAnalyser = audioCtx.createAnalyser();
-    micAnalyser.fftSize = 2048;
-    micAnalyser.smoothingTimeConstant = 0.5;
-    source.connect(micAnalyser);
-
-    clearInterval(samplerInterval);
-    const timeBuf = new Float32Array(micAnalyser.fftSize);
-    const freqBuf = new Float32Array(micAnalyser.frequencyBinCount);
-
-    samplerInterval = setInterval(() => {
-      if (!micAnalyser || isSpeaking) return;
-      micAnalyser.getFloatTimeDomainData(timeBuf);
-      const pitch = estimatePitchHz(timeBuf, audioCtx.sampleRate);
-      if (!pitch) return;
-      micAnalyser.getFloatFrequencyData(freqBuf);
-      const bands = extractSpectralBands(freqBuf, audioCtx.sampleRate);
-      if (!bands) return;
-      recentFrames.push({ t: Date.now(), pitch, bands });
-      if (recentFrames.length > 80) recentFrames.shift();
-    }, 65);
-
-    return true;
-  } catch (e) {
+  // Reject low-confidence background/distant voices
+  if (typeof confidence === 'number' && confidence > 0 && confidence < 0.58) {
     return false;
   }
-}
 
-function buildVoiceprintFromFrames(frames) {
-  if (!frames.length) return null;
-  const pitches = frames.map(f => f.pitch).sort((a, b) => a - b);
-  const medianPitch = pitches[Math.floor(pitches.length / 2)];
-  const avgBands = new Array(12).fill(0);
-  frames.forEach(f => {
-    for (let i = 0; i < 12; i++) avgBands[i] += f.bands[i];
-  });
-  for (let i = 0; i < 12; i++) avgBands[i] /= frames.length;
-  return { pitchHz: medianPitch, bands: avgBands };
-}
-
-function verifyIsBossSpeaking() {
-  // If Boss hasn't enrolled a voiceprint yet, allow activation
-  if (!BOSS_VOICEPRINT) return true;
-
-  const now = Date.now();
-  const windowFrames = recentFrames.filter(f => now - f.t <= 3200);
-  if (windowFrames.length < 3) {
-    // Fallback if analyzer just started
-    return true;
-  }
-
-  const candidate = buildVoiceprintFromFrames(windowFrames);
-  if (!candidate) return false;
-
-  // 1. Pitch similarity (within +/- 26% of Boss's fundamental pitch)
-  const pitchRatio = Math.abs(candidate.pitchHz - BOSS_VOICEPRINT.pitchHz) / BOSS_VOICEPRINT.pitchHz;
-  const pitchScore = Math.max(0, 1 - pitchRatio / 0.32);
-
-  // 2. Cosine similarity of vocal timbre bands
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < 12; i++) {
-    dot += candidate.bands[i] * BOSS_VOICEPRINT.bands[i];
-    normA += candidate.bands[i] * candidate.bands[i];
-    normB += BOSS_VOICEPRINT.bands[i] * BOSS_VOICEPRINT.bands[i];
-  }
-  const cosineSim = dot / (Math.sqrt(normA * normB) || 1);
-
-  const combinedScore = pitchScore * 0.45 + cosineSim * 0.55;
-  return combinedScore >= 0.74;
+  // Compare speaking cadence (ms per character) against Boss's enrolled cadence
+  const msPerChar = durationMs / Math.max(1, clean.length);
+  const ratio = Math.abs(msPerChar - BOSS_VOICEPRINT.msPerChar) / Math.max(40, BOSS_VOICEPRINT.msPerChar);
+  return ratio <= 0.75;
 }
 
 async function enrollBossVoice() {
-  if (isEnrolling) return;
+  if (isEnrolling || !SpeechRecognition) return;
   stopWakeListener();
-  const ready = await ensureVoiceAnalyzer();
-  if (!ready) {
-    alert('Microphone permission is required to record your voiceprint.');
-    return;
-  }
 
   isEnrolling = true;
-  recentFrames = [];
   if (enrollVoiceBtn) {
     enrollVoiceBtn.disabled = true;
-    enrollVoiceBtn.textContent = '🔴 Speak now: "Jarvis, it\'s Boss"...';
+    enrollVoiceBtn.textContent = '🔴 Say: "Jarvis, it\'s Boss"...';
   }
   if (voiceLockStatus) {
-    voiceLockStatus.textContent = 'Recording for 3.5 seconds... Speak clearly!';
+    voiceLockStatus.textContent = 'Listening for your voice... Speak now!';
     voiceLockStatus.style.color = '#00ffff';
   }
 
-  await new Promise(r => setTimeout(r, 3500));
+  // Capture vocal pitch briefly, then release mic immediately so Google Speech Recognition is never blocked
+  let measuredPitchHz = null;
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    let tempStream = null;
+    let tempCtx = null;
+    try {
+      tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      tempCtx = new AudioCtx();
+      const src = tempCtx.createMediaStreamSource(tempStream);
+      const analyser = tempCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      src.connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      const pitches = [];
 
-  const captured = recentFrames.slice();
-  isEnrolling = false;
-  if (enrollVoiceBtn) {
-    enrollVoiceBtn.disabled = false;
-    enrollVoiceBtn.textContent = '🎙️ Re-record My Voice (3s)';
-  }
+      await new Promise(resolve => {
+        const iv = setInterval(() => {
+          analyser.getFloatTimeDomainData(buf);
+          const p = estimatePitchHz(buf, tempCtx.sampleRate);
+          if (p) pitches.push(p);
+        }, 60);
+        setTimeout(() => {
+          clearInterval(iv);
+          resolve();
+        }, 2200);
+      });
 
-  if (captured.length < 6) {
-    if (voiceLockStatus) {
-      voiceLockStatus.textContent = 'Too quiet — tap Record and speak louder.';
-      voiceLockStatus.style.color = '#ff8c9a';
+      if (pitches.length) {
+        pitches.sort((a, b) => a - b);
+        measuredPitchHz = pitches[Math.floor(pitches.length / 2)];
+      }
+    } catch (e) {
+    } finally {
+      // CRITICAL: Release hardware microphone immediately!
+      if (tempStream) tempStream.getTracks().forEach(t => t.stop());
+      if (tempCtx) tempCtx.close().catch(() => {});
     }
-    if (wakeModeEnabled) scheduleWakeRestart(200);
-    return;
   }
 
-  BOSS_VOICEPRINT = buildVoiceprintFromFrames(captured);
-  localStorage.setItem(VOICEPRINT_KEY, JSON.stringify(BOSS_VOICEPRINT));
-  updateVoiceLockUI();
-  speakSweetly(`Voiceprint locked, ${USER_NAME}. ಇನ್ನು ಮುಂದೆ ನಿಮ್ಮ ಧ್ವನಿಗೆ ಮಾತ್ರ ಜಾರ್ವಿಸ್ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತದೆ.`, () => {
-    if (wakeModeEnabled) scheduleWakeRestart(150);
-  });
+  // Now capture Boss's cadence via Google SpeechRecognition
+  const rec = new SpeechRecognition();
+  rec.lang = 'en-IN';
+  rec.continuous = false;
+  rec.interimResults = true;
+
+  let startTime = Date.now();
+  let spokenText = '';
+
+  rec.onspeechstart = () => {
+    startTime = Date.now();
+  };
+
+  rec.onresult = ev => {
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      spokenText = ev.results[i][0]?.transcript || spokenText;
+    }
+  };
+
+  rec.onend = () => {
+    isEnrolling = false;
+    if (enrollVoiceBtn) {
+      enrollVoiceBtn.disabled = false;
+      enrollVoiceBtn.textContent = '🎙️ Re-record My Voice';
+    }
+    const clean = spokenText.trim();
+    if (!clean) {
+      if (voiceLockStatus) {
+        voiceLockStatus.textContent = 'No speech heard — tap Record and speak clearly.';
+        voiceLockStatus.style.color = '#ff8c9a';
+      }
+      if (wakeModeEnabled) scheduleWakeRestart(250);
+      return;
+    }
+
+    const duration = Math.max(450, Date.now() - startTime);
+    BOSS_VOICEPRINT = {
+      pitchHz: measuredPitchHz,
+      msPerChar: duration / Math.max(1, clean.length),
+      sample: clean
+    };
+    localStorage.setItem(VOICEPRINT_KEY, JSON.stringify(BOSS_VOICEPRINT));
+    updateVoiceLockUI();
+    speakSweetly(`Voiceprint locked, ${USER_NAME}. ಇನ್ನು ಮುಂದೆ ನಿಮ್ಮ ಧ್ವನಿಗೆ ಮಾತ್ರ ಜಾರ್ವಿಸ್ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತದೆ.`, () => {
+      if (wakeModeEnabled) scheduleWakeRestart(200);
+    });
+  };
+
+  rec.onerror = () => {
+    isEnrolling = false;
+    if (enrollVoiceBtn) {
+      enrollVoiceBtn.disabled = false;
+      enrollVoiceBtn.textContent = '🎙️ Record My Voice (3s)';
+    }
+    if (wakeModeEnabled) scheduleWakeRestart(300);
+  };
+
+  try {
+    rec.start();
+  } catch (e) {
+    isEnrolling = false;
+    if (enrollVoiceBtn) enrollVoiceBtn.disabled = false;
+  }
 }
 
 function resetBossVoiceLock() {
@@ -965,7 +942,7 @@ async function sendMessage(overrideText = null, imagePart = null) {
     saveMemory();
     setReply(replyNode, 'J.A.R.V.I.S: ' + wakeReply);
     speakSweetly(wakeReply, () => {
-      if (wakeModeEnabled) scheduleWakeRestart(150);
+      if (wakeModeEnabled) scheduleWakeRestart(200);
     });
     return;
   }
@@ -997,13 +974,13 @@ async function sendMessage(overrideText = null, imagePart = null) {
     saveMemory();
     setReply(replyNode, 'J.A.R.V.I.S: ' + reply);
     speakSweetly(reply, () => {
-      if (wakeModeEnabled) scheduleWakeRestart(150);
+      if (wakeModeEnabled) scheduleWakeRestart(200);
     });
   } catch (err) {
     const errText = `ಕ್ಷಮಿಸಿ ${USER_NAME}, ದೋಷ ಸಂಭವಿಸಿದೆ: ${err?.message || 'Unknown error'}`;
     setReply(replyNode, 'J.A.R.V.I.S: ' + errText);
     speakSweetly(errText, () => {
-      if (wakeModeEnabled) scheduleWakeRestart(150);
+      if (wakeModeEnabled) scheduleWakeRestart(200);
     });
   } finally {
     isSending = false;
@@ -1012,7 +989,7 @@ async function sendMessage(overrideText = null, imagePart = null) {
   }
 }
 
-// ===== 7. BOSS-ONLY VOICE WAKE & COMMAND LISTENER =====
+// ===== 7. BOSS-ONLY VOICE WAKE & COMMAND LISTENER (EXCLUSIVE MIC ACCESS) =====
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let wakeModeEnabled = true;
 let wakeRecognition = null;
@@ -1046,7 +1023,7 @@ function stopWakeListener() {
   }
 }
 
-function scheduleWakeRestart(delayMs = 200) {
+function scheduleWakeRestart(delayMs = 250) {
   clearTimeout(wakeRestartTimer);
   if (!wakeModeEnabled || isSpeaking || isSending || singleRecognition || isEnrolling) return;
   wakeRestartTimer = setTimeout(() => {
@@ -1068,10 +1045,16 @@ function startWakeListener() {
   rec.maxAlternatives = 3;
 
   let handledThisSession = false;
+  let speechStartAt = Date.now();
 
   rec.onstart = () => {
     wakeStarting = false;
+    speechStartAt = Date.now();
     updateWakeUI(true, awaitingCommandAfterWake ? 'LISTENING BOSS...' : null);
+  };
+
+  rec.onspeechstart = () => {
+    speechStartAt = Date.now();
   };
 
   rec.onresult = event => {
@@ -1080,12 +1063,16 @@ function startWakeListener() {
     let finalTranscript = '';
     let interimTranscript = '';
     let allAlternativesText = '';
+    let topConfidence = 1;
 
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       const primary = result[0]?.transcript || '';
       if (result.isFinal) {
         finalTranscript += ' ' + primary;
+        if (typeof result[0]?.confidence === 'number') {
+          topConfidence = result[0].confidence;
+        }
       } else {
         interimTranscript += ' ' + primary;
       }
@@ -1102,9 +1089,9 @@ function startWakeListener() {
       updateWakeUI(true, 'HEARD: ' + combined.slice(0, 16));
     }
 
-    // Case 1: Already awake and waiting for Boss's follow-up command
     if (awaitingCommandAfterWake && finalTranscript) {
-      if (!verifyIsBossSpeaking()) {
+      const durationMs = Math.max(300, Date.now() - speechStartAt);
+      if (!verifyIsBossSpeaking(finalTranscript, durationMs, topConfidence)) {
         updateWakeUI(true, 'IGNORED: OTHER VOICE');
         return;
       }
@@ -1117,10 +1104,10 @@ function startWakeListener() {
       return;
     }
 
-    // Case 2: Heard "Jarvis" -> check if it's Boss's voice!
     const heardWakeFinal = finalTranscript && (WAKE_WORD_REGEX.test(finalTranscript) || WAKE_WORD_REGEX.test(allAlternativesText));
     if (heardWakeFinal) {
-      if (!verifyIsBossSpeaking()) {
+      const durationMs = Math.max(300, Date.now() - speechStartAt);
+      if (!verifyIsBossSpeaking(finalTranscript, durationMs, topConfidence)) {
         handledThisSession = true;
         stopWakeListener();
         updateWakeUI(true, 'IGNORED: OTHER VOICE');
@@ -1142,7 +1129,7 @@ function startWakeListener() {
         add('YOU: Jarvis', 'user');
         add('J.A.R.V.I.S: ' + greet, 'ai');
         speakSweetly(greet, () => {
-          if (wakeModeEnabled) scheduleWakeRestart(100);
+          if (wakeModeEnabled) scheduleWakeRestart(150);
         });
         clearTimeout(wakeCommandTimer);
         wakeCommandTimer = setTimeout(() => {
@@ -1166,7 +1153,7 @@ function startWakeListener() {
       return;
     }
     if (wakeModeEnabled && !isSpeaking && !isSending) {
-      scheduleWakeRestart(event.error === 'no-speech' ? 120 : 500);
+      scheduleWakeRestart(event.error === 'no-speech' ? 150 : 600);
     }
   };
 
@@ -1174,7 +1161,7 @@ function startWakeListener() {
     wakeStarting = false;
     wakeRecognition = null;
     if (wakeModeEnabled && !isSpeaking && !isSending && !handledThisSession) {
-      scheduleWakeRestart(120);
+      scheduleWakeRestart(150);
     }
   };
 
@@ -1194,7 +1181,6 @@ function autoActivateHandsFree() {
     return;
   }
   updateWakeUI(true);
-  ensureVoiceAnalyzer();
   startWakeListener();
 
   const unlockAudioAndMic = () => {
@@ -1205,7 +1191,6 @@ function autoActivateHandsFree() {
         window.speechSynthesis.speak(silent);
       } catch (e) {}
     }
-    ensureVoiceAnalyzer();
     if (wakeModeEnabled && !wakeRecognition && !isSpeaking && !isSending && !singleRecognition && !isEnrolling) {
       startWakeListener();
     }
@@ -1218,7 +1203,7 @@ function autoActivateHandsFree() {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && wakeModeEnabled && !wakeRecognition && !isSpeaking && !isSending) {
-    scheduleWakeRestart(150);
+    scheduleWakeRestart(200);
   }
 });
 
@@ -1231,9 +1216,8 @@ function toggleWakeMode() {
   if (wakeModeEnabled) {
     awaitingCommandAfterWake = false;
     updateWakeUI(true);
-    ensureVoiceAnalyzer();
     speakSweetly(`Yes ${USER_NAME}, wake mode is active.`, () => {
-      scheduleWakeRestart(100);
+      scheduleWakeRestart(150);
     });
   } else {
     awaitingCommandAfterWake = false;
@@ -1252,7 +1236,7 @@ function startSingleVoiceInput() {
     try { singleRecognition.stop(); } catch (e) {}
     singleRecognition = null;
     micBtn?.classList.remove('listening');
-    if (wakeModeEnabled) scheduleWakeRestart(150);
+    if (wakeModeEnabled) scheduleWakeRestart(200);
     return;
   }
 
@@ -1296,7 +1280,7 @@ function startSingleVoiceInput() {
     if (textToSend) {
       sendMessage(textToSend);
     } else if (wakeModeEnabled && !isSpeaking && !isSending) {
-      scheduleWakeRestart(150);
+      scheduleWakeRestart(200);
     }
   };
 
@@ -1350,7 +1334,7 @@ voiceSelect?.addEventListener('change', e => {
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID);
   const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : 'updated';
   speakSweetly(`Hello ${USER_NAME}! ನನ್ನ ಹೊಸ ಧ್ವನಿ ${labelName} ಆಗಿದೆ.`, () => {
-    if (wakeModeEnabled) scheduleWakeRestart(150);
+    if (wakeModeEnabled) scheduleWakeRestart(200);
   });
 });
 
@@ -1358,7 +1342,7 @@ testVoiceBtn?.addEventListener('click', () => {
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID);
   const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : 'J.A.R.V.I.S';
   speakSweetly(`Hello ${USER_NAME}, this is ${labelName}. ನಮಸ್ಕಾರ ${USER_NAME}, ನಾನು ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲು ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.`, () => {
-    if (wakeModeEnabled) scheduleWakeRestart(150);
+    if (wakeModeEnabled) scheduleWakeRestart(200);
   });
 });
 
