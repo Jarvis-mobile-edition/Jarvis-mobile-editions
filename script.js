@@ -1,6 +1,7 @@
 // ===== 1. API KEY, LANGUAGE & MODEL CONFIG =====
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const USER_NAME = 'Boss';
+const BOT_NAME = 'JARVIS';
 const LANGUAGE_KEY = 'jarvis_selected_language_v2';
 
 const LANGUAGES = {
@@ -35,7 +36,7 @@ if (!LANGUAGES[SELECTED_LANG]) SELECTED_LANG = 'en-IN';
 
 function getSystemInstruction() {
   const langRule = (LANGUAGES[SELECTED_LANG] || LANGUAGES['en-IN']).promptRule;
-  return `You are J.A.R.V.I.S, a smart, helpful personal AI assistant for ${USER_NAME}. ${langRule} If you do not know something, say so plainly.`;
+  return `You are ${BOT_NAME}, a smart, helpful personal AI assistant for ${USER_NAME}. ${langRule} If you do not know something, say so plainly.`;
 }
 
 let API_KEY = (localStorage.getItem('jarvis_key') || '').trim();
@@ -113,7 +114,6 @@ async function callGeminiModel(model, contents, systemInstruction = getSystemIns
 }
 
 async function requestGeminiReply(userText, imagePart = null, onStatus = null) {
-  // Filter out prior non-English model replies when in English mode so Gemini never drifts back into Kannada
   const filteredHistory = MEMORY.slice(-16).filter(m => {
     if (SELECTED_LANG === 'en-IN' && m.role === 'model' && /[\u0C00-\u0D7F\u0900-\u097F]/.test(m.text)) {
       return false;
@@ -213,9 +213,9 @@ if (languageSelect) languageSelect.value = SELECTED_LANG;
   if (container && window.Orbs) {
     try {
       new window.Orbs(container, {
-        color: '#ff2e4c',
+        color: '#ff1e42',
         secondaryColor: '#ff6b81',
-        speed: 1.2
+        speed: 1.4
       });
     } catch (e) {}
   }
@@ -338,7 +338,7 @@ function renderHistoryList() {
 
 function setThinking(active, message) {
   const on = Boolean(active);
-  if (on && thinkingLabel) thinkingLabel.textContent = message || `J.A.R.V.I.S is thinking for ${USER_NAME}...`;
+  if (on && thinkingLabel) thinkingLabel.textContent = message || `${BOT_NAME} is thinking for ${USER_NAME}...`;
   document.body.classList.toggle('is-thinking', on);
   if (thinkingStatus) thinkingStatus.hidden = !on;
 }
@@ -393,7 +393,7 @@ function switchConversation(id) {
   localStorage.setItem('jarvis_memory', JSON.stringify(MEMORY));
   chat.replaceChildren();
   MEMORY.forEach(m =>
-    add((m.role === 'user' ? 'YOU: ' : 'J.A.R.V.I.S: ') + m.text, m.role === 'user' ? 'user' : 'ai')
+    add((m.role === 'user' ? 'YOU: ' : `${BOT_NAME}: `) + m.text, m.role === 'user' ? 'user' : 'ai')
   );
   document.body.classList.toggle('has-conversation', MEMORY.length > 0);
   renderHistoryList();
@@ -472,7 +472,7 @@ function applyTheme(theme) {
 renderHistoryList();
 applyTheme(localStorage.getItem('jarvis_theme') || 'dark');
 MEMORY.forEach(m =>
-  add((m.role === 'user' ? 'YOU: ' : 'J.A.R.V.I.S: ') + m.text, m.role === 'user' ? 'user' : 'ai')
+  add((m.role === 'user' ? 'YOU: ' : `${BOT_NAME}: `) + m.text, m.role === 'user' ? 'user' : 'ai')
 );
 
 // ===== 3. SPEAKER VOICEPRINT LOCK =====
@@ -492,11 +492,11 @@ function updateVoiceLockUI() {
   if (BOSS_VOICEPRINT) {
     const pitchLabel = BOSS_VOICEPRINT.pitchHz ? ` · ${Math.round(BOSS_VOICEPRINT.pitchHz)} Hz` : '';
     voiceLockStatus.textContent = `Locked to ${USER_NAME}'s Voice${pitchLabel}`;
-    voiceLockStatus.style.color = '#ff4d6d';
+    voiceLockStatus.style.color = '#ff6b81';
     if (resetVoiceLockBtn) resetVoiceLockBtn.hidden = false;
   } else {
     voiceLockStatus.textContent = 'Unlocked (Responds to any voice)';
-    voiceLockStatus.style.color = '#ff2e4c';
+    voiceLockStatus.style.color = '#ff1e42';
     if (resetVoiceLockBtn) resetVoiceLockBtn.hidden = true;
   }
 }
@@ -557,7 +557,7 @@ async function enrollBossVoice() {
   }
   if (voiceLockStatus) {
     voiceLockStatus.textContent = 'Listening for your voice... Speak now!';
-    voiceLockStatus.style.color = '#ff2e4c';
+    voiceLockStatus.style.color = '#ff1e42';
   }
 
   let measuredPitchHz = null;
@@ -626,7 +626,7 @@ async function enrollBossVoice() {
     if (!clean) {
       if (voiceLockStatus) {
         voiceLockStatus.textContent = 'No speech heard — tap Record and speak clearly.';
-        voiceLockStatus.style.color = '#ff8c9a';
+        voiceLockStatus.style.color = '#ff758f';
       }
       if (wakeModeEnabled) scheduleWakeRestart(250);
       return;
@@ -685,7 +685,7 @@ const VOICE_PRESETS = [
   { id: 'v08', label: '08. Calm Meditation Lady',     voiceIdx: 7,  pitch: 1.05, rate: 0.84 },
   { id: 'v09', label: '09. Fast Smart Assistant',     voiceIdx: 8,  pitch: 1.20, rate: 1.24 },
   { id: 'v10', label: '10. Royal Queen Voice',        voiceIdx: 9,  pitch: 0.92, rate: 0.90 },
-  { id: 'v11', label: '11. Classic Male J.A.R.V.I.S', voiceIdx: 10, pitch: 0.85, rate: 0.98 },
+  { id: 'v11', label: '11. Classic Male JARVIS',      voiceIdx: 10, pitch: 0.85, rate: 0.98 },
   { id: 'v12', label: '12. Deep Bass Commander',      voiceIdx: 11, pitch: 0.65, rate: 0.92 },
   { id: 'v13', label: '13. Friendly Young Guy',       voiceIdx: 12, pitch: 1.02, rate: 1.04 },
   { id: 'v14', label: '14. Deep Indian Male',         voiceIdx: 13, pitch: 0.74, rate: 0.95 },
@@ -755,11 +755,11 @@ if ('speechSynthesis' in window) {
 }
 
 function detectScriptLang(text) {
-  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN'; // Kannada
-  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN'; // Hindi
-  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN'; // Telugu
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN'; // Tamil
-  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN'; // Malayalam
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN';
   return null;
 }
 
@@ -769,9 +769,8 @@ function speakSweetly(rawText, onEndCallback = null) {
     return;
   }
 
-  // Strip emojis and markdown symbols so TTS speaks smoothly without awkward pauses
   const cleanText = String(rawText || '')
-    .replace(/^J\.A\.R\.V\.I\.S:\s*/i, '')
+    .replace(/^(?:J\.A\.R\.V\.I\.S|JARVIS):\s*/i, '')
     .replace(/[*#_`~]/g, '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .trim();
@@ -788,7 +787,6 @@ function speakSweetly(rawText, onEndCallback = null) {
   const utterance = new SpeechSynthesisUtterance(cleanText);
   const scriptLang = detectScriptLang(cleanText);
 
-  // If text has Kannada/Indian script, ONLY attach a matching native voice (never an English voice!)
   if (scriptLang) {
     const prefix = scriptLang.split('-')[0].toLowerCase();
     const nativeVoices = AVAILABLE_VOICES.filter(v => v.lang.toLowerCase().startsWith(prefix));
@@ -796,7 +794,6 @@ function speakSweetly(rawText, onEndCallback = null) {
       utterance.voice = nativeVoices[preset.voiceIdx % nativeVoices.length];
     }
     utterance.lang = scriptLang;
-    // Keep pitch/rate natural (0.92 - 1.18) so Android Kannada TTS speaks clearly without distortion
     utterance.pitch = Math.min(1.18, Math.max(0.88, preset.pitch * 0.92));
     utterance.rate = Math.min(1.08, Math.max(0.88, preset.rate));
   } else {
@@ -982,11 +979,11 @@ async function sendMessage(overrideText = null, imagePart = null) {
   if (isWakeWordOnly(text) && !imagePart) {
     add('YOU: ' + text, 'user');
     const wakeReply = `Yes ${USER_NAME}! I am listening. How can I help you right now?`;
-    const replyNode = add('J.A.R.V.I.S: ' + wakeReply, 'ai');
+    const replyNode = add(`${BOT_NAME}: ` + wakeReply, 'ai');
     MEMORY.push({ role: 'user', text });
     MEMORY.push({ role: 'model', text: wakeReply });
     saveMemory();
-    setReply(replyNode, 'J.A.R.V.I.S: ' + wakeReply);
+    setReply(replyNode, `${BOT_NAME}: ` + wakeReply);
     speakSweetly(wakeReply, () => {
       if (wakeModeEnabled) scheduleWakeRestart(200);
     });
@@ -1001,9 +998,9 @@ async function sendMessage(overrideText = null, imagePart = null) {
 
   isSending = true;
   if (sendBtn) sendBtn.disabled = true;
-  setThinking(true, `J.A.R.V.I.S is thinking for ${USER_NAME}...`);
+  setThinking(true, `${BOT_NAME} is thinking for ${USER_NAME}...`);
 
-  const replyNode = add('J.A.R.V.I.S: ...', 'ai');
+  const replyNode = add(`${BOT_NAME}: ...`, 'ai');
 
   try {
     let reply = null;
@@ -1018,13 +1015,13 @@ async function sendMessage(overrideText = null, imagePart = null) {
 
     MEMORY.push({ role: 'model', text: reply });
     saveMemory();
-    setReply(replyNode, 'J.A.R.V.I.S: ' + reply);
+    setReply(replyNode, `${BOT_NAME}: ` + reply);
     speakSweetly(reply, () => {
       if (wakeModeEnabled) scheduleWakeRestart(200);
     });
   } catch (err) {
     const errText = `Sorry ${USER_NAME}, an error occurred: ${err?.message || 'Unknown error'}`;
-    setReply(replyNode, 'J.A.R.V.I.S: ' + errText);
+    setReply(replyNode, `${BOT_NAME}: ` + errText);
     speakSweetly(errText, () => {
       if (wakeModeEnabled) scheduleWakeRestart(200);
     });
@@ -1051,7 +1048,7 @@ function updateWakeUI(active, labelText = null) {
   if (wakeStatus) {
     const defaultLabel = BOSS_VOICEPRINT ? 'BOSS LOCK: ON' : 'WAKE: ON';
     wakeStatus.textContent = labelText || (active ? defaultLabel : 'WAKE: OFF');
-    wakeStatus.style.color = active ? '#ff2e4c' : '#888';
+    wakeStatus.style.color = active ? '#ff1e42' : '#966670';
   }
 }
 
@@ -1173,7 +1170,7 @@ function startWakeListener() {
         updateWakeUI(true, 'LISTENING BOSS...');
         const greet = `Yes ${USER_NAME}! I am listening.`;
         add('YOU: Jarvis', 'user');
-        add('J.A.R.V.I.S: ' + greet, 'ai');
+        add(`${BOT_NAME}: ` + greet, 'ai');
         speakSweetly(greet, () => {
           if (wakeModeEnabled) scheduleWakeRestart(150);
         });
@@ -1312,7 +1309,7 @@ function startSingleVoiceInput() {
 
   rec.onerror = event => {
     micBtn?.classList.remove('listening');
-    if (input) input.placeholder = `Message J.A.R.V.I.S, ${USER_NAME}...`;
+    if (input) input.placeholder = `Message ${BOT_NAME}, ${USER_NAME}...`;
     if (event.error === 'not-allowed') {
       alert('Please allow microphone permission in Chrome site settings.');
     }
@@ -1322,7 +1319,7 @@ function startSingleVoiceInput() {
     singleRecognition = null;
     micBtn?.classList.remove('listening');
     const textToSend = (capturedFinal || input?.value || '').trim();
-    if (input) input.placeholder = `Message J.A.R.V.I.S, ${USER_NAME}...`;
+    if (input) input.placeholder = `Message ${BOT_NAME}, ${USER_NAME}...`;
     if (textToSend) {
       sendMessage(textToSend);
     } else if (wakeModeEnabled && !isSpeaking && !isSending) {
@@ -1395,7 +1392,7 @@ voiceSelect?.addEventListener('change', e => {
 
 testVoiceBtn?.addEventListener('click', () => {
   const preset = VOICE_PRESETS.find(v => v.id === SELECTED_VOICE_ID);
-  const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : 'J.A.R.V.I.S';
+  const labelName = preset ? preset.label.replace(/^\d+\.\s*/, '') : BOT_NAME;
   speakSweetly(`Hello ${USER_NAME}, this is ${labelName}. I am ready to assist you.`, () => {
     if (wakeModeEnabled) scheduleWakeRestart(200);
   });
